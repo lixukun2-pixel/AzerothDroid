@@ -1,5 +1,5 @@
 {
-  "index": "https://mirrors.qlu.edu.cn/termux/apt/termux-main/dists/stable/main/binary-aarch64/Packages.gz",
+  "index": "https://packages.termux.dev/apt/termux-main/dists/stable/main/binary-aarch64/Packages.gz",
   "roots": [
     "mariadb",
     "boost",
@@ -72,9 +72,9 @@
       "sha256": "a1c6323eff4f660e16ae6f5832356444b3269c19a4f61146355a49e7c4be5ed1"
     },
     "liblz4": {
-      "version": "1.11.1",
-      "filename": "pool/main/libl/liblz4/liblz4_1.11.1_aarch64.deb",
-      "sha256": "314d1a014f74f667122afd5e6b5d7541fbb60fab9e28086382568f8140b523ed"
+      "version": "1.12.0",
+      "filename": "pool/main/libl/liblz4/liblz4_1.12.0_aarch64.deb",
+      "sha256": "b7798db45541b223480d2552dd7ab4b7408788d12b82322c572e129ef5a3928b"
     },
     "liblzma": {
       "version": "5.8.5",

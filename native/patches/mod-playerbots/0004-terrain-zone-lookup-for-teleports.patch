@@ -1,8 +1,8 @@
 diff --git a/src/Bot/RandomPlayerbotMgr.cpp b/src/Bot/RandomPlayerbotMgr.cpp
-index c9f5cf28..4c644077 100644
+index 2e48c1a..da41af8 100644
 --- a/src/Bot/RandomPlayerbotMgr.cpp
 +++ b/src/Bot/RandomPlayerbotMgr.cpp
-@@ -19,6 +19,7 @@
+@@ -20,6 +20,7 @@
  #include "FleeManager.h"
  #include "GridNotifiers.h"
  #include "GridNotifiersImpl.h"
@@ -10,7 +10,7 @@ index c9f5cf28..4c644077 100644
  #include "JsonUtils.h"
  #include "LFGMgr.h"
  #include "MapMgr.h"
-@@ -1935,7 +1936,7 @@ std::vector<WorldLocation> RandomPlayerbotMgr::GetPlayerZoneTeleportLocations(st
+@@ -2125,7 +2126,7 @@ std::vector<WorldLocation> RandomPlayerbotMgr::FilterPlayerZoneTeleportLocations
          if (playerMaps.find(loc.GetMapId()) == playerMaps.end())
              continue;
  
@@ -19,7 +19,7 @@ index c9f5cf28..4c644077 100644
          bool const inPlayerZone = playerMapZones.find(std::make_pair(loc.GetMapId(), zoneId)) != playerMapZones.end();
          if (!inPlayerZone && !sameMapLocs)
              continue;
-@@ -1968,6 +1969,40 @@ std::vector<WorldLocation> RandomPlayerbotMgr::GetPlayerZoneTeleportLocations(st
+@@ -2158,6 +2159,40 @@ std::vector<WorldLocation> RandomPlayerbotMgr::FilterPlayerZoneTeleportLocations
      return filtered;
  }
  
@@ -61,7 +61,7 @@ index c9f5cf28..4c644077 100644
  void RandomPlayerbotMgr::UpdatePlayerZones()
  {
 diff --git a/src/Bot/RandomPlayerbotMgr.h b/src/Bot/RandomPlayerbotMgr.h
-index f4fa0a96..38a6aca2 100644
+index 0ef1796..705f6b8 100644
 --- a/src/Bot/RandomPlayerbotMgr.h
 +++ b/src/Bot/RandomPlayerbotMgr.h
 @@ -14,10 +14,13 @@
@@ -78,7 +78,7 @@ index f4fa0a96..38a6aca2 100644
  struct BattlegroundInfo
  {
      std::vector<uint32> bgInstances;
-@@ -291,6 +294,13 @@ private:
+@@ -302,6 +305,13 @@ private:
      // Written on the world thread, read from map threads.
      std::set<std::pair<uint32, uint32>> _playerZones;
      std::mutex _playerZonesLock;

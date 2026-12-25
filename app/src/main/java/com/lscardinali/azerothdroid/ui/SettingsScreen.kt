@@ -282,22 +282,6 @@ private fun BotWorldCard(bots: PlayerbotsConfig, unparsed: SnapshotStateMap<Stri
             unparsed, note = "10 级以上机器人前往银行家的比例，而非任务区域",
         ) { onChange(bots.copy(cityChance = it / 100f)) }
         IntSetting(
-            "机器人在线时间下限", bots.inWorldMinSeconds / 60, minutes(PlayerbotsConfig.TELEPORT_RANGE),
-            "分钟", unparsed, note = "到期后下线，并由另一名机器人接替上线",
-        ) { onChange(bots.copy(inWorldMinSeconds = it * 60)) }
-        IntSetting(
-            "机器人在线时间上限", bots.inWorldMaxSeconds / 60, minutes(PlayerbotsConfig.TELEPORT_RANGE),
-            "分钟", unparsed,
-        ) { onChange(bots.copy(inWorldMaxSeconds = it * 60)) }
-        Toggle(
-            "轮换机器人上下线", "用更大的账号池轮流上线：换面孔，内存不变",
-            bots.periodicOnlineOffline,
-        ) { onChange(bots.copy(periodicOnlineOffline = it)) }
-        FloatSetting(
-            "账号池倍数", bots.onlineOfflineRatio, PlayerbotsConfig.RATIO_RANGE, unparsed,
-            note = "在线数量的倍数；首次启动需创建更多角色",
-        ) { onChange(bots.copy(onlineOfflineRatio = it)) }
-        IntSetting(
             "开始暂停远处机器人的延迟", bots.smartScaleFloorMs, PlayerbotsConfig.UPDATE_MS_RANGE, "毫秒更新耗时",
             unparsed, note = "自适应负载：服务器变慢时暂停远处的空闲机器人",
         ) { onChange(bots.copy(smartScaleFloorMs = it)) }

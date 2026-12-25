@@ -1,22 +1,22 @@
 {
   "repo": "https://github.com/mod-playerbots/azerothcore-wotlk.git",
   "branch": "Playerbot",
-  "commit": "93333d6a9eb00fdf0179adde30da3c17618207d6",
+  "commit": "020e207d73eb66a1b69abce654df262aba905259",
   "modules": {
     "mod-playerbots": {
       "repo": "https://github.com/mod-playerbots/mod-playerbots.git",
       "branch": "master",
-      "commit": "05a1f6fceb8a32aa879b13f5f48934c6e46a774c"
+      "commit": "43b4ac6485330712854280fb476ba8fbf5188350"
     },
     "mod-autobalance": {
       "repo": "https://github.com/azerothcore/mod-autobalance.git",
       "branch": "master",
-      "commit": "1d707cb61a0962ab01e4123681e2d3b66cc558a2"
+      "commit": "588a6982abd5aac42e5a787d5113c2419076c58c"
     },
     "mod-individual-progression": {
       "repo": "https://github.com/ZhengPeiRu21/mod-individual-progression.git",
       "branch": "master",
-      "commit": "4933d455d2f611eed50c74c68c78832df4ed37a3"
+      "commit": "0ee7ac71e14a82fcbbe1893f49c837dc63f2413e"
     },
     "mod-dungeon-clear": {
       "repo": "https://github.com/jrad7/mod-dungeon-clear.git",
@@ -26,7 +26,7 @@
     "mod-ale": {
       "repo": "https://github.com/azerothcore/mod-ale.git",
       "branch": "master",
-      "commit": "84b85cc55980dbf67d596f3d5cb34ded10c59102"
+      "commit": "17cbb996761131967c981db78fe3b4db1608d609"
     }
   }
 }

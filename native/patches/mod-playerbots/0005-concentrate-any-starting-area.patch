@@ -1,8 +1,8 @@
 diff --git a/conf/playerbots.conf.dist b/conf/playerbots.conf.dist
-index 987fb08e..c2db69cb 100644
+index b032e6b..96f86c5 100644
 --- a/conf/playerbots.conf.dist
 +++ b/conf/playerbots.conf.dist
-@@ -747,6 +747,12 @@ Playerbots.SyncLevelWithPlayers = 0
+@@ -763,6 +763,12 @@ Playerbots.SyncLevelWithPlayers = 0
  # Default: 0 (disabled)
  Playerbots.RandomBotConcentrateInPlayerZone = 0
  
@@ -16,10 +16,10 @@ index 987fb08e..c2db69cb 100644
  # Default: 0 (disabled)
  Playerbots.PreQuests = 0
 diff --git a/src/Bot/RandomPlayerbotMgr.cpp b/src/Bot/RandomPlayerbotMgr.cpp
-index 4c644077..3cf9c82b 100644
+index da41af8..9a373f0 100644
 --- a/src/Bot/RandomPlayerbotMgr.cpp
 +++ b/src/Bot/RandomPlayerbotMgr.cpp
-@@ -1635,7 +1635,8 @@ void RandomPlayerbotMgr::Revive(Player* player)
+@@ -1785,7 +1785,8 @@ void RandomPlayerbotMgr::Revive(Player* player)
      RandomTeleportGrindForLevel(player);
  }
  
@@ -29,7 +29,7 @@ index 4c644077..3cf9c82b 100644
  {
      // ignore when alrdy teleported or not in the world yet.
      if (bot->IsBeingTeleported() || !bot->IsInWorld())
-@@ -1735,7 +1736,7 @@ void RandomPlayerbotMgr::RandomTeleport(Player* bot, std::vector<WorldLocation>&
+@@ -1885,7 +1886,7 @@ void RandomPlayerbotMgr::RandomTeleport(Player* bot, std::vector<WorldLocation>&
  
          z = 0.05f + ground;
  
@@ -38,17 +38,28 @@ index 4c644077..3cf9c82b 100644
              continue;
  
          LocaleConstant const& locale = sWorld->GetDefaultDbcLocale();
-@@ -1889,6 +1890,7 @@ void RandomPlayerbotMgr::RandomTeleportForLevel(Player* bot)
+@@ -2022,7 +2023,9 @@ void RandomPlayerbotMgr::RandomTeleportForLevel(Player* bot)
+         {
+             LOG_DEBUG("playerbots", "Random teleporting bot {} to a quest giver ({} candidates)",
+                       bot->GetName().c_str(), qlocs.size());
+-            RandomTeleport(bot, qlocs, /*hearth=*/false);
++            RandomTeleport(bot, qlocs, /*hearth=*/false,
++                           sPlayerbotAIConfig.RandomBotConcentrateInPlayerZone &&
++                               sPlayerbotAIConfig.RandomBotConcentrateAnyStartingArea);
+             return;
+         }
+     }
+@@ -2039,6 +2042,7 @@ void RandomPlayerbotMgr::RandomTeleportForLevel(Player* bot)
  
      std::vector<WorldLocation> locs = sTravelMgr.GetTeleportLocations(bot);
  
 +    bool toPlayerZone = false;
-     if (sPlayerbotAIConfig.RandomBotConcentrateInPlayerZone && !locs.empty())
+     if (sPlayerbotAIConfig.RandomBotConcentrateInPlayerZone)
      {
          // No fitting spot in a player's zone: stay on a player's continent if possible. Players
-@@ -1896,14 +1898,17 @@ void RandomPlayerbotMgr::RandomTeleportForLevel(Player* bot)
+@@ -2046,14 +2050,17 @@ void RandomPlayerbotMgr::RandomTeleportForLevel(Player* bot)
          std::vector<WorldLocation> sameMapLocs;
-         std::vector<WorldLocation> playerZoneLocs = GetPlayerZoneTeleportLocations(locs, bot, &sameMapLocs);
+         std::vector<WorldLocation> playerZoneLocs = GetPlayerZoneHubLocations(locs, bot, &sameMapLocs);
          if (!playerZoneLocs.empty())
 +        {
              locs = std::move(playerZoneLocs);
@@ -65,7 +76,7 @@ index 4c644077..3cf9c82b 100644
          return;
      }
  }
-@@ -1957,7 +1962,10 @@ std::vector<WorldLocation> RandomPlayerbotMgr::GetPlayerZoneTeleportLocations(st
+@@ -2147,7 +2154,10 @@ std::vector<WorldLocation> RandomPlayerbotMgr::FilterPlayerZoneTeleportLocations
                        loc.GetMapId()) == sPlayerbotAIConfig.RandomBotMaps.end())
              continue;
  
@@ -78,10 +89,10 @@ index 4c644077..3cf9c82b 100644
  
          if (inPlayerZone)
 diff --git a/src/Bot/RandomPlayerbotMgr.h b/src/Bot/RandomPlayerbotMgr.h
-index 38a6aca2..20ead77d 100644
+index 705f6b8..16fd150 100644
 --- a/src/Bot/RandomPlayerbotMgr.h
 +++ b/src/Bot/RandomPlayerbotMgr.h
-@@ -276,7 +276,8 @@ private:
+@@ -282,7 +282,8 @@ private:
      bool ProcessBot(uint32 bot);
      void ScheduleRandomize(uint32 bot, uint32 time);
      void RandomTeleport(Player* bot);
@@ -90,12 +101,12 @@ index 38a6aca2..20ead77d 100644
 +                        bool anyStartingArea = false);
      uint32 GetZoneLevel(uint16 mapId, float teleX, float teleY, float teleZ);
      void UpdatePlayerZones();
-     std::vector<WorldLocation> GetPlayerZoneTeleportLocations(std::vector<WorldLocation> const& locs, Player* bot,
+     std::vector<WorldLocation> GetPlayerZoneTeleportLocations(std::vector<WorldLocation> const& locs, Player* bot);
 diff --git a/src/PlayerbotAIConfig.cpp b/src/PlayerbotAIConfig.cpp
-index a93946e6..5fa0a48a 100644
+index cd11fb5..ecc11c9 100644
 --- a/src/PlayerbotAIConfig.cpp
 +++ b/src/PlayerbotAIConfig.cpp
-@@ -767,6 +767,8 @@ bool PlayerbotAIConfig::Initialize()
+@@ -775,6 +775,8 @@ bool PlayerbotAIConfig::Initialize()
      SyncLevelWithPlayers = sConfigMgr->GetOption<bool>("Playerbots.SyncLevelWithPlayers", false);
      RandomBotConcentrateInPlayerZone =
          sConfigMgr->GetOption<bool>("Playerbots.RandomBotConcentrateInPlayerZone", false);
@@ -105,10 +116,10 @@ index a93946e6..5fa0a48a 100644
  
      // arena
 diff --git a/src/PlayerbotAIConfig.h b/src/PlayerbotAIConfig.h
-index 1ae939ac..ca28700b 100644
+index 5112050..c159f44 100644
 --- a/src/PlayerbotAIConfig.h
 +++ b/src/PlayerbotAIConfig.h
-@@ -402,6 +402,7 @@ public:
+@@ -401,6 +401,7 @@ public:
      std::unordered_map<NewRpgStatus, uint32> RpgStatusProbWeight;
      bool SyncLevelWithPlayers;
      bool RandomBotConcentrateInPlayerZone;

@@ -122,8 +122,6 @@ class RealmSettingsStore(context: Context) {
                 put(bool(SUMMON_WHEN_GROUP), b.summonWhenGroup, db.summonWhenGroup)
                 put(bool(DYNAMIC_LEVELS), b.dynamicLevelDistribution, db.dynamicLevelDistribution)
                 put(float(DYNAMIC_LEVELS_WEIGHT), b.levelDistributionWeight, db.levelDistributionWeight)
-                put(bool(PERIODIC_ONLINE), b.periodicOnlineOffline, db.periodicOnlineOffline)
-                put(float(PERIODIC_RATIO), b.onlineOfflineRatio, db.onlineOfflineRatio)
                 put(int(SMART_SCALE_FLOOR), b.smartScaleFloorMs, db.smartScaleFloorMs)
                 put(int(SMART_SCALE_CEILING), b.smartScaleCeilingMs, db.smartScaleCeilingMs)
                 put(float(DYNAMIC_LEVELS_NEIGHBORS), b.levelNeighborShare, db.levelNeighborShare)
@@ -133,8 +131,6 @@ class RealmSettingsStore(context: Context) {
                 put(float(CITY_CHANCE), b.cityChance, db.cityChance)
                 put(bool(NARROW_BRACKETS_KEY), b.narrowLevelBrackets, db.narrowLevelBrackets)
                 put(bool(ANY_STARTING_AREA), b.anyStartingArea, db.anyStartingArea)
-                put(int(IN_WORLD_MIN), b.inWorldMinSeconds, db.inWorldMinSeconds)
-                put(int(IN_WORLD_MAX), b.inWorldMaxSeconds, db.inWorldMaxSeconds)
             }
             val a = settings.autoBalance
             val da = AutoBalanceConfig.DEFAULT
@@ -216,8 +212,6 @@ class RealmSettingsStore(context: Context) {
                     summonWhenGroup = prefs[bool(SUMMON_WHEN_GROUP)] ?: db.summonWhenGroup,
                     dynamicLevelDistribution = prefs[bool(DYNAMIC_LEVELS)] ?: db.dynamicLevelDistribution,
                     levelDistributionWeight = prefs[float(DYNAMIC_LEVELS_WEIGHT)] ?: db.levelDistributionWeight,
-                    periodicOnlineOffline = prefs[bool(PERIODIC_ONLINE)] ?: db.periodicOnlineOffline,
-                    onlineOfflineRatio = prefs[float(PERIODIC_RATIO)] ?: db.onlineOfflineRatio,
                     smartScaleFloorMs = prefs[int(SMART_SCALE_FLOOR)] ?: db.smartScaleFloorMs,
                     smartScaleCeilingMs = prefs[int(SMART_SCALE_CEILING)] ?: db.smartScaleCeilingMs,
                     levelNeighborShare = prefs[float(DYNAMIC_LEVELS_NEIGHBORS)] ?: db.levelNeighborShare,
@@ -227,8 +221,6 @@ class RealmSettingsStore(context: Context) {
                     cityChance = prefs[float(CITY_CHANCE)] ?: db.cityChance,
                     narrowLevelBrackets = prefs[bool(NARROW_BRACKETS_KEY)] ?: db.narrowLevelBrackets,
                     anyStartingArea = prefs[bool(ANY_STARTING_AREA)] ?: db.anyStartingArea,
-                    inWorldMinSeconds = prefs[int(IN_WORLD_MIN)] ?: db.inWorldMinSeconds,
-                    inWorldMaxSeconds = prefs[int(IN_WORLD_MAX)] ?: db.inWorldMaxSeconds,
                 )
             }
             val da = AutoBalanceConfig.DEFAULT

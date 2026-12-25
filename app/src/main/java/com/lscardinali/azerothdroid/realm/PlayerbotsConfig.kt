@@ -70,10 +70,6 @@ data class PlayerbotsConfig(
      * a level-5 player in Durotar only meets orc and troll bots.
      */
     val anyStartingArea: Boolean = false,
-    /** Rotates a larger bot pool online and offline: more faces, same number online at once. */
-    val periodicOnlineOffline: Boolean = false,
-    /** Bot pool size as a multiple of the online bot count, for [periodicOnlineOffline]. */
-    val onlineOfflineRatio: Float = 2.0f,
     /**
      * Server update time (ms) at which idle bots start to be paused, and at which all are.
      * Bots near a real player stay active regardless.
@@ -85,9 +81,6 @@ data class PlayerbotsConfig(
     val teleportMaxSeconds: Int = 18000,
     /** Chance (0-1) that a teleporting bot of level 10+ goes to a capital's banker instead. */
     val cityChance: Float = 0.25f,
-    /** Seconds a bot stays online before logging out; with rotation, another takes its place. */
-    val inWorldMinSeconds: Int = 600,
-    val inWorldMaxSeconds: Int = 28800,
 ) {
     fun overrides(): Map<String, String> = mapOf(
         RANDOM_BOT_AUTOLOGIN to flag(randomBotsEnabled),
@@ -119,8 +112,6 @@ data class PlayerbotsConfig(
         LEVEL_BRACKETS to flag(dynamicLevelDistribution),
         DYNAMIC_LEVELS to flag(dynamicLevelDistribution),
         DYNAMIC_LEVELS_WEIGHT to levelDistributionWeight.toString(),
-        PERIODIC_ONLINE to flag(periodicOnlineOffline),
-        PERIODIC_RATIO to onlineOfflineRatio.toString(),
         SMART_SCALE_FLOOR to smartScaleFloorMs.toString(),
         SMART_SCALE_CEILING to smartScaleCeilingMs.toString(),
         DYNAMIC_LEVELS_NEIGHBORS to levelNeighborShare.toString(),
@@ -129,8 +120,6 @@ data class PlayerbotsConfig(
         TELEPORT_MAX to teleportMaxSeconds.toString(),
         CITY_CHANCE to cityChance.toString(),
         ANY_STARTING_AREA to flag(anyStartingArea),
-        IN_WORLD_MIN to inWorldMinSeconds.toString(),
-        IN_WORLD_MAX to inWorldMaxSeconds.toString(),
     ) + bracketOverrides()
 
     /** Level brackets for both factions; none (the dist's 10-level ones) unless [narrowLevelBrackets]. */
@@ -169,7 +158,6 @@ data class PlayerbotsConfig(
         check(ADD_CLASS_ACCOUNTS, addClassAccounts, ADD_CLASS_ACCOUNTS_RANGE)
         check(MAX_ADDED_BOTS, maxAddedBots, MAX_ADDED_BOTS_RANGE)
         if (levelDistributionWeight !in WEIGHT_RANGE) add("$DYNAMIC_LEVELS_WEIGHT must be 0-20")
-        if (onlineOfflineRatio !in RATIO_RANGE) add("$PERIODIC_RATIO must be 1-10")
         check(SMART_SCALE_FLOOR, smartScaleFloorMs, UPDATE_MS_RANGE)
         check(SMART_SCALE_CEILING, smartScaleCeilingMs, UPDATE_MS_RANGE)
         if (smartScaleFloorMs >= smartScaleCeilingMs) add("$SMART_SCALE_FLOOR must be below $SMART_SCALE_CEILING")
@@ -178,9 +166,6 @@ data class PlayerbotsConfig(
         check(TELEPORT_MAX, teleportMaxSeconds, TELEPORT_RANGE)
         if (teleportMinSeconds > teleportMaxSeconds) add("$TELEPORT_MIN must not exceed $TELEPORT_MAX")
         if (cityChance !in SHARE_RANGE) add("$CITY_CHANCE must be 0-1")
-        check(IN_WORLD_MIN, inWorldMinSeconds, TELEPORT_RANGE)
-        check(IN_WORLD_MAX, inWorldMaxSeconds, TELEPORT_RANGE)
-        if (inWorldMinSeconds > inWorldMaxSeconds) add("$IN_WORLD_MIN must not exceed $IN_WORLD_MAX")
     }
 
     companion object {
@@ -207,8 +192,6 @@ data class PlayerbotsConfig(
         const val LEVEL_BRACKETS = "Playerbots.LevelBrackets.Enabled"
         const val DYNAMIC_LEVELS = "Playerbots.LevelBrackets.Dynamic.UseDynamicDistribution"
         const val DYNAMIC_LEVELS_WEIGHT = "Playerbots.LevelBrackets.Dynamic.RealPlayerWeight"
-        const val PERIODIC_ONLINE = "Playerbots.EnablePeriodicOnlineOffline"
-        const val PERIODIC_RATIO = "Playerbots.PeriodicOnlineOfflineRatio"
         const val SMART_SCALE_FLOOR = "Playerbots.botActiveAloneSmartScaleDiffLimitfloor"
         const val SMART_SCALE_CEILING = "Playerbots.botActiveAloneSmartScaleDiffLimitCeiling"
         const val DYNAMIC_LEVELS_NEIGHBORS = "Playerbots.LevelBrackets.Dynamic.NeighborShare"
@@ -217,8 +200,6 @@ data class PlayerbotsConfig(
         const val TELEPORT_MAX = "Playerbots.MaxRandomBotTeleportInterval"
         const val CITY_CHANCE = "Playerbots.ProbTeleToBankers"
         const val ANY_STARTING_AREA = "Playerbots.RandomBotConcentrateAnyStartingArea"
-        const val IN_WORLD_MIN = "Playerbots.MinRandomBotInWorldTime"
-        const val IN_WORLD_MAX = "Playerbots.MaxRandomBotInWorldTime"
         const val BRACKET_COUNT = "Playerbots.LevelBrackets.NumRanges"
         /** Settings-store key for [narrowLevelBrackets], which has no conf line of its own. */
         const val NARROW_BRACKETS_KEY = "AzerothDroid.NarrowLevelBrackets"
@@ -240,7 +221,6 @@ data class PlayerbotsConfig(
         val ADD_CLASS_ACCOUNTS_RANGE = 0..50
         val MAX_ADDED_BOTS_RANGE = 1..40
         val WEIGHT_RANGE = 0f..20f
-        val RATIO_RANGE = 1f..10f
         val UPDATE_MS_RANGE = 10..1000
         val SHARE_RANGE = 0f..1f
         /** One minute to one day. */
@@ -286,12 +266,6 @@ data class PlayerbotsConfig(
             teleportMinSeconds = 1200,
             teleportMaxSeconds = 3600,
             cityChance = 0.15f,
-            // Bots log out after 20-60 minutes and another from the pool logs in (and teleports
-            // to the player), instead of the same faces standing around for up to 8 hours.
-            inWorldMinSeconds = 1200,
-            inWorldMaxSeconds = 3600,
-            periodicOnlineOffline = true,
-            onlineOfflineRatio = 2.0f,
             // A phone's update loop is slower than a server's: start shedding idle bots earlier.
             smartScaleFloorMs = 30,
             smartScaleCeilingMs = 120,

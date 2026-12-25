@@ -1,16 +1,16 @@
 diff --git a/src/Bot/RandomPlayerbotMgr.cpp b/src/Bot/RandomPlayerbotMgr.cpp
-index 8f60b4f5..c9f5cf28 100644
+index f3071b9..2e48c1a 100644
 --- a/src/Bot/RandomPlayerbotMgr.cpp
 +++ b/src/Bot/RandomPlayerbotMgr.cpp
-@@ -1890,9 +1890,14 @@ void RandomPlayerbotMgr::RandomTeleportForLevel(Player* bot)
+@@ -2040,9 +2040,14 @@ void RandomPlayerbotMgr::RandomTeleportForLevel(Player* bot)
  
-     if (sPlayerbotAIConfig.RandomBotConcentrateInPlayerZone && !locs.empty())
+     if (sPlayerbotAIConfig.RandomBotConcentrateInPlayerZone)
      {
--        std::vector<WorldLocation> playerZoneLocs = GetPlayerZoneTeleportLocations(locs, bot);
+-        std::vector<WorldLocation> playerZoneLocs = GetPlayerZoneHubLocations(locs, bot);
 +        // No fitting spot in a player's zone: stay on a player's continent if possible. Players
 +        // meet more bots passing by, and bots do not load grids all over the world.
 +        std::vector<WorldLocation> sameMapLocs;
-+        std::vector<WorldLocation> playerZoneLocs = GetPlayerZoneTeleportLocations(locs, bot, &sameMapLocs);
++        std::vector<WorldLocation> playerZoneLocs = GetPlayerZoneHubLocations(locs, bot, &sameMapLocs);
          if (!playerZoneLocs.empty())
              locs = std::move(playerZoneLocs);
 +        else if (!sameMapLocs.empty())
@@ -18,17 +18,31 @@ index 8f60b4f5..c9f5cf28 100644
      }
  
      if (!locs.empty())
-@@ -1907,7 +1912,8 @@ void RandomPlayerbotMgr::RandomTeleportForLevel(Player* bot)
- // vector when no player is online or none of the locations match, letting the caller fall back
- // to the default world-wide behaviour.
- std::vector<WorldLocation> RandomPlayerbotMgr::GetPlayerZoneTeleportLocations(std::vector<WorldLocation> const& locs,
--                                                                              Player* bot)
-+                                                                              Player* bot,
-+                                                                              std::vector<WorldLocation>* sameMapLocs)
+@@ -2064,10 +2069,11 @@ std::vector<WorldLocation> RandomPlayerbotMgr::GetPlayerZoneTeleportLocations(st
+ 
+ // Same filter for the bot's level hubs, falling back to the hubs of nearby levels.
+ std::vector<WorldLocation> RandomPlayerbotMgr::GetPlayerZoneHubLocations(std::vector<WorldLocation> const& hubs,
+-                                                                         Player* bot)
++                                                                         Player* bot,
++                                                                         std::vector<WorldLocation>* sameMapLocs)
  {
-     std::set<std::pair<uint32, uint32>> playerMapZones;
-     {
-@@ -1930,7 +1936,8 @@ std::vector<WorldLocation> RandomPlayerbotMgr::GetPlayerZoneTeleportLocations(st
+     std::set<std::pair<uint32, uint32>> const playerMapZones = GetPlayerZones();
+-    std::vector<WorldLocation> filtered = FilterPlayerZoneTeleportLocations(hubs, bot, playerMapZones);
++    std::vector<WorldLocation> filtered = FilterPlayerZoneTeleportLocations(hubs, bot, playerMapZones, sameMapLocs);
+ 
+     // Hubs are indexed only for their zone's level range; the legacy cache already includes the margin.
+     if (!filtered.empty() || playerMapZones.empty() || !sPlayerbotAIConfig.EnableNewRpgStrategy)
+@@ -2102,7 +2108,8 @@ std::set<std::pair<uint32, uint32>> RandomPlayerbotMgr::GetPlayerZones()
+ }
+ 
+ std::vector<WorldLocation> RandomPlayerbotMgr::FilterPlayerZoneTeleportLocations(
+-    std::vector<WorldLocation> const& locs, Player* bot, std::set<std::pair<uint32, uint32>> const& playerMapZones)
++    std::vector<WorldLocation> const& locs, Player* bot, std::set<std::pair<uint32, uint32>> const& playerMapZones,
++    std::vector<WorldLocation>* sameMapLocs)
+ {
+     std::vector<WorldLocation> filtered;
+     if (playerMapZones.empty())
+@@ -2119,7 +2126,8 @@ std::vector<WorldLocation> RandomPlayerbotMgr::FilterPlayerZoneTeleportLocations
              continue;
  
          uint32 zoneId = sMapMgr->GetZoneId(PHASEMASK_NORMAL, loc);
@@ -38,7 +52,7 @@ index 8f60b4f5..c9f5cf28 100644
              continue;
  
          // Skip enemy-faction zones, matching the check in RandomTeleport. This has to be done here:
-@@ -1952,7 +1959,10 @@ std::vector<WorldLocation> RandomPlayerbotMgr::GetPlayerZoneTeleportLocations(st
+@@ -2141,7 +2149,10 @@ std::vector<WorldLocation> RandomPlayerbotMgr::FilterPlayerZoneTeleportLocations
          if (botAI && !botAI->StarterLevelDistanceCheck(bot, loc, true))
              continue;
  
@@ -51,16 +65,21 @@ index 8f60b4f5..c9f5cf28 100644
  
      return filtered;
 diff --git a/src/Bot/RandomPlayerbotMgr.h b/src/Bot/RandomPlayerbotMgr.h
-index 5b150c52..f4fa0a96 100644
+index c369059..0ef1796 100644
 --- a/src/Bot/RandomPlayerbotMgr.h
 +++ b/src/Bot/RandomPlayerbotMgr.h
-@@ -276,7 +276,8 @@ private:
-     void RandomTeleport(Player* bot, std::vector<WorldLocation>& locs, bool hearth = false);
+@@ -283,10 +283,12 @@ private:
      uint32 GetZoneLevel(uint16 mapId, float teleX, float teleY, float teleZ);
      void UpdatePlayerZones();
--    std::vector<WorldLocation> GetPlayerZoneTeleportLocations(std::vector<WorldLocation> const& locs, Player* bot);
-+    std::vector<WorldLocation> GetPlayerZoneTeleportLocations(std::vector<WorldLocation> const& locs, Player* bot,
-+                                                              std::vector<WorldLocation>* sameMapLocs = nullptr);
+     std::vector<WorldLocation> GetPlayerZoneTeleportLocations(std::vector<WorldLocation> const& locs, Player* bot);
+-    std::vector<WorldLocation> GetPlayerZoneHubLocations(std::vector<WorldLocation> const& hubs, Player* bot);
++    std::vector<WorldLocation> GetPlayerZoneHubLocations(std::vector<WorldLocation> const& hubs, Player* bot,
++                                                         std::vector<WorldLocation>* sameMapLocs = nullptr);
+     std::set<std::pair<uint32, uint32>> GetPlayerZones();
+     std::vector<WorldLocation> FilterPlayerZoneTeleportLocations(
+-        std::vector<WorldLocation> const& locs, Player* bot, std::set<std::pair<uint32, uint32>> const& playerMapZones);
++        std::vector<WorldLocation> const& locs, Player* bot, std::set<std::pair<uint32, uint32>> const& playerMapZones,
++        std::vector<WorldLocation>* sameMapLocs = nullptr);
      typedef void (RandomPlayerbotMgr::*ConsoleCommandHandler)(Player*);
      std::vector<Player*> players;
  

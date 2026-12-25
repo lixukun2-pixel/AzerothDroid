@@ -1,10 +1,10 @@
 diff --git a/src/common/Configuration/Config.cpp b/src/common/Configuration/Config.cpp
-index 79c58af..75b974b 100644
+index 38d72e9..c4d41aa 100644
 --- a/src/common/Configuration/Config.cpp
 +++ b/src/common/Configuration/Config.cpp
-@@ -708,6 +708,11 @@ std::string const ConfigMgr::GetConfigPath()
+@@ -712,6 +712,11 @@ std::string const ConfigMgr::GetConfigPath()
  #if AC_PLATFORM == AC_PLATFORM_WINDOWS
-     return "configs/";
+     return (boost::dll::program_location().parent_path() / "configs/").generic_string();
  #else
 +    // _CONF_DIR is fixed at build time (a host path when cross-compiling); let the
 +    // launcher point it at the real config directory, e.g. inside an Android app.

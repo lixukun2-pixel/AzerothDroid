@@ -1,5 +1,5 @@
 diff --git a/src/server/database/Database/DatabaseWorkerPool.cpp b/src/server/database/Database/DatabaseWorkerPool.cpp
-index 63b8ac9..32113fa 100644
+index 2b41081..bf4db73 100644
 --- a/src/server/database/Database/DatabaseWorkerPool.cpp
 +++ b/src/server/database/Database/DatabaseWorkerPool.cpp
 @@ -49,8 +49,14 @@ DatabaseWorkerPool<T>::DatabaseWorkerPool() :
@@ -30,10 +30,10 @@ index 63b8ac9..32113fa 100644
      // "1.2.3" => [1, 2, 3]
      auto parse = [](std::string const& input)
 diff --git a/src/server/database/Database/MySQLConnection.cpp b/src/server/database/Database/MySQLConnection.cpp
-index e6ed20f..cef82c7 100644
+index 029bb00..67ec972 100644
 --- a/src/server/database/Database/MySQLConnection.cpp
 +++ b/src/server/database/Database/MySQLConnection.cpp
-@@ -130,6 +130,11 @@ uint32 MySQLConnection::Open()
+@@ -136,6 +136,11 @@ uint32 MySQLConnection::Open()
  
      if (m_connectionInfo.ssl != "")
      {
@@ -45,15 +45,15 @@ index e6ed20f..cef82c7 100644
          mysql_ssl_mode opt_use_ssl = SSL_MODE_DISABLED;
          if (m_connectionInfo.ssl == "ssl")
          {
-@@ -137,6 +142,7 @@ uint32 MySQLConnection::Open()
+@@ -143,6 +148,7 @@ uint32 MySQLConnection::Open()
          }
  
          mysql_options(mysqlInit, MYSQL_OPT_SSL_MODE, (char const*)&opt_use_ssl);
 +#endif
      }
  
-     m_Mysql = reinterpret_cast<MySQLHandle*>(mysql_real_connect(mysqlInit, m_connectionInfo.host.c_str(), m_connectionInfo.user.c_str(),
-@@ -217,7 +223,7 @@ bool MySQLConnection::Execute(PreparedStatementBase* stmt)
+     m_Mysql = reinterpret_cast<MySQLHandle*>(mysql_real_connect(mysqlInit, host, m_connectionInfo.user.c_str(),
+@@ -223,7 +229,7 @@ bool MySQLConnection::Execute(PreparedStatementBase* stmt)
  
      uint32 _s = getMSTime();
  
@@ -62,7 +62,7 @@ index e6ed20f..cef82c7 100644
      if (mysql_stmt_bind_named_param(msql_STMT, msql_BIND, m_mStmt->GetParameterCount(), nullptr))
  #else
      if (mysql_stmt_bind_param(msql_STMT, msql_BIND))
-@@ -269,7 +275,7 @@ bool MySQLConnection::_Query(PreparedStatementBase* stmt, MySQLPreparedStatement
+@@ -283,7 +289,7 @@ bool MySQLConnection::_Query(PreparedStatementBase* stmt, MySQLPreparedStatement
  
      uint32 _s = getMSTime();
  
