@@ -1,5 +1,5 @@
 <resources>
-    <string name="app_name">AzerothDroid</string>
-    <string name="realm_channel_name">Realm service</string>
-    <string name="setup_channel_name">Setup</string>
+    <string name="app_name">AzerothDroid 本地服</string>
+    <string name="realm_channel_name">本地服务器</string>
+    <string name="setup_channel_name">客户端数据初始化</string>
 </resources>

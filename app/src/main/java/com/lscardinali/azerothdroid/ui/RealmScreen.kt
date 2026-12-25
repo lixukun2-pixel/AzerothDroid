@@ -89,15 +89,15 @@ private fun RealmPanel(
     Panel {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
-                Text("Realm", style = MaterialTheme.typography.titleMedium)
+                Text("服务器", style = MaterialTheme.typography.titleMedium)
                 Text(
                     when (health) {
-                        Health.Up -> "Up ${uptime(status?.optLong("uptimeSec") ?: 0)}. Log in with your client."
-                        Health.Busy -> "Starting ${starting(states)}: a minute or two, longer on the very first start."
-                        Health.Broken -> "A server failed; see below and the Logs tab."
-                        Health.Stopping -> "Saving players and shutting down."
-                        Health.Sleeping -> "Sleeping: nobody has played for a while. Logging in wakes it."
-                        Health.Down -> if (clientDataReady) "Stopped." else "Install the client data first."
+                        Health.Up -> "已运行 ${uptime(status?.optLong("uptimeSec") ?: 0)}。请用客户端登录。"
+                        Health.Busy -> "正在启动${starting(states)}：通常一两分钟，首次启动会更久。"
+                        Health.Broken -> "有服务进程启动失败，请查看下方和「日志」。"
+                        Health.Stopping -> "正在保存玩家并关闭。"
+                        Health.Sleeping -> "已休眠：一段时间无人游玩，登录后会唤醒。"
+                        Health.Down -> if (clientDataReady) "已停止。" else "请先安装客户端数据。"
                     },
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -118,13 +118,13 @@ private fun RealmPanel(
                 .fillMaxWidth()
                 .then(if (focus != null) Modifier.focusRequester(focus) else Modifier)
                 .focusRing(ButtonDefaults.shape),
-        ) { Text(if (running) "Stop realm" else "Start realm") }
+        ) { Text(if (running) "停止服务器" else "启动服务器") }
     }
 }
 
 @Composable
 private fun ServersPanel(status: JSONObject) {
-    Panel("Servers", contentPadding = PaddingValues(top = 16.dp), readable = true) {
+    Panel("服务进程", contentPadding = PaddingValues(top = 16.dp), readable = true) {
         SERVERS.forEach { (key, name) ->
             val server = status.optJSONObject(key) ?: return@forEach
             ListItem(
@@ -144,31 +144,31 @@ private fun ServersPanel(status: JSONObject) {
 
 @Composable
 private fun MemoryPanel(status: JSONObject?, device: SystemStats.DeviceMemory) {
-    Panel("Memory", readable = true) {
+    Panel("内存", readable = true) {
         Meter(
-            "Device RAM", device.totalKb - device.availableKb, device.totalKb,
-            "${mb(device.availableKb)} free of ${mb(device.totalKb)}",
+            "设备内存", device.totalKb - device.availableKb, device.totalKb,
+            "${mb(device.availableKb)} / ${mb(device.totalKb)} 可用",
         )
         if (device.swapTotalKb > 0) {
             Meter(
-                "Compressed swap", device.swapTotalKb - device.swapFreeKb, device.swapTotalKb,
-                "${mb(device.swapFreeKb)} free of ${mb(device.swapTotalKb)}",
+                "压缩交换内存", device.swapTotalKb - device.swapFreeKb, device.swapTotalKb,
+                "${mb(device.swapFreeKb)} / ${mb(device.swapTotalKb)} 可用",
             )
         }
         if (status != null) {
-            Caption("Realm processes (in RAM + swapped out)")
+            Caption("服务器进程（内存 + 交换）")
             SERVERS.forEach { (key, name) ->
                 val server = status.optJSONObject(key) ?: return@forEach
                 if (server.isNull("pid")) return@forEach
                 ProcessRow(name, server.optLong("rssKb"), server.optLong("swapKb"))
             }
             status.optJSONObject("processes")?.optJSONObject("realmService")?.let {
-                ProcessRow("App", it.optLong("rssKb"), null)
+                ProcessRow("应用", it.optLong("rssKb"), null)
             }
         }
         Text(
-            "Android stops the realm when memory runs out. Players are saved every two minutes " +
-                "and again when memory gets critical.",
+            "内存不足时 Android 会停止服务器进程。玩家每两分钟保存一次，" +
+                "内存告急时还会再保存一次。",
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
@@ -189,9 +189,9 @@ private fun ProcessRow(name: String, rssKb: Long, swapKb: Long?) {
 
 @Composable
 private fun ConnectPanel(status: JSONObject?) {
-    Panel("Connect a client", readable = true) {
+    Panel("客户端连接", readable = true) {
         Text(
-            "Set realmlist.wtf in your 3.3.5a client (Data/enUS or enGB) to:",
+            "在 3.3.5a 客户端（Data/zhCN 等）的 realmlist.wtf 中设置：",
             style = MaterialTheme.typography.bodyMedium,
         )
         val realm = status?.optJSONObject("worldserver")?.optString("realmAddress")?.takeIf { it.isNotEmpty() }
@@ -199,14 +199,14 @@ private fun ConnectPanel(status: JSONObject?) {
         // Selectable by touch, but not a focus stop: a controller has nothing to do there.
         SelectionContainer(Modifier.focusProperties { canFocus = false }) {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                RealmlistLine("set realmlist 127.0.0.1", "this phone")
-                addresses.forEach { (nic, ip) -> RealmlistLine("set realmlist $ip", "other devices, $nic") }
+                RealmlistLine("set realmlist 127.0.0.1", "本机")
+                addresses.forEach { (nic, ip) -> RealmlistLine("set realmlist $ip", "其他设备（$nic）") }
             }
         }
-        if (addresses.isEmpty()) Text("No network: only a client on this phone can connect.", style = MaterialTheme.typography.bodySmall)
+        if (addresses.isEmpty()) Text("无可用网络：目前只有本机客户端能连接。", style = MaterialTheme.typography.bodySmall)
         realm?.let {
             Text(
-                "The realm advertises $it; if this phone's address changes, restart the realm.",
+                "服务器广播地址为 $it；如果本机地址变化，请重启服务器。",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -233,52 +233,52 @@ private fun SetupPanel(version: String, progress: ClientDataInstaller.Progress, 
         .fillMaxWidth()
         .focusRequester(focus)
         .focusRing(ButtonDefaults.shape)
-    Panel("First-time setup") {
+    Panel("首次初始化") {
         Text(
-            "The world server needs WotLK 3.3.5a client data (maps, DBC, pathfinding), $version, " +
-                "from AzerothCore's client-data release: a 1.2 GB download, 3.5 GB once extracted. " +
-                "The download is deleted afterwards. Wi-Fi recommended.",
+            "世界服务器需要 WotLK 3.3.5a 客户端数据（地图、DBC、寻路），版本 $version，" +
+                "来自 AzerothCore 的 client-data 发布包：下载约 1.2GB，解压后约 3.5GB。" +
+                "下载包会在解压后删除。建议使用 Wi-Fi。",
             style = MaterialTheme.typography.bodyMedium,
         )
         when (progress) {
             is ClientDataInstaller.Progress.Downloading -> {
-                Meter("Downloading", progress.bytes / 1024, progress.total / 1024, "${mb(progress.bytes / 1024)} of ${mb(progress.total / 1024)}")
+                Meter("下载中", progress.bytes / 1024, progress.total / 1024, "${mb(progress.bytes / 1024)} / ${mb(progress.total / 1024)}")
             }
             is ClientDataInstaller.Progress.Extracting -> {
-                Meter("Extracting", progress.files.toLong(), progress.total.toLong(), "${progress.files} of ${progress.total} files")
+                Meter("解压中", progress.files.toLong(), progress.total.toLong(), "${progress.files} / ${progress.total} 个文件")
             }
             is ClientDataInstaller.Progress.Failed -> {
                 Text(progress.message, color = MaterialTheme.colorScheme.error)
-                Button(onClick = onSetup, modifier = buttonModifier) { Text("Retry") }
+                Button(onClick = onSetup, modifier = buttonModifier) { Text("重试") }
             }
             ClientDataInstaller.Progress.Idle ->
-                Button(onClick = onSetup, modifier = buttonModifier) { Text("Download and install") }
-            ClientDataInstaller.Progress.Done -> Text("Installed")
+                Button(onClick = onSetup, modifier = buttonModifier) { Text("下载并安装") }
+            ClientDataInstaller.Progress.Done -> Text("已安装")
         }
     }
 }
 
 /** Status JSON key and display name, in start order. */
-private val SERVERS = listOf("database" to "Database", "authserver" to "Login server", "worldserver" to "World server")
+private val SERVERS = listOf("database" to "数据库", "authserver" to "登录服务器", "worldserver" to "世界服务器")
 
 private fun detail(key: String, server: JSONObject): String = buildList {
     when (key) {
         "database" -> server.optString("version").substringAfter(':').takeIf { it.isNotEmpty() }?.let { add("MariaDB $it") }
-        "authserver" -> add("port ${AuthServer.PORT}")
-        "worldserver" -> add("port ${WorldServer.PORT}")
+        "authserver" -> add("端口 ${AuthServer.PORT}")
+        "worldserver" -> add("端口 ${WorldServer.PORT}")
     }
     if (!server.isNull("pid")) add(mb(server.optLong("rssKb")))
 }.joinToString(" · ")
 
 private fun starting(states: List<String?>): String =
     when (states.indexOfFirst { it != "RUNNING" }) {
-        0 -> "the database"
-        1 -> "the login server"
-        else -> "the world server"
+        0 -> "数据库"
+        1 -> "登录服务器"
+        else -> "世界服务器"
     }
 
 private fun uptime(seconds: Long): String = when {
-    seconds < 60 -> "${seconds}s"
-    seconds < 3600 -> "${seconds / 60} min"
-    else -> "${seconds / 3600} h ${seconds % 3600 / 60} min"
+    seconds < 60 -> "${seconds}秒"
+    seconds < 3600 -> "${seconds / 60}分钟"
+    else -> "${seconds / 3600}小时 ${seconds % 3600 / 60}分钟"
 }

@@ -17,6 +17,16 @@
       "repo": "https://github.com/ZhengPeiRu21/mod-individual-progression.git",
       "branch": "master",
       "commit": "4933d455d2f611eed50c74c68c78832df4ed37a3"
+    },
+    "mod-dungeon-clear": {
+      "repo": "https://github.com/jrad7/mod-dungeon-clear.git",
+      "branch": "master",
+      "commit": "4c352476f310ec3f0af1be65414ac012ff41fd91"
+    },
+    "mod-ale": {
+      "repo": "https://github.com/azerothcore/mod-ale.git",
+      "branch": "master",
+      "commit": "84b85cc55980dbf67d596f3d5cb34ded10c59102"
     }
   }
 }

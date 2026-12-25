@@ -1,0 +1,1529 @@
+diff --git a/src/Ai/Raid/Naxx/Action/NaxxActions.h b/src/Ai/Raid/Naxx/Action/NaxxActions.h
+index 2e5e044..bd45815 100644
+--- a/src/Ai/Raid/Naxx/Action/NaxxActions.h
++++ b/src/Ai/Raid/Naxx/Action/NaxxActions.h
+@@ -240,6 +240,77 @@ public:
+     bool Execute(Event event) override;
+ };
+ 
++class AnubrekhanHealMainTankAction : public Action
++{
++public:
++    AnubrekhanHealMainTankAction(PlayerbotAI* botAI) : Action(botAI, "anub'rekhan heal main tank") {}
++    bool Execute(Event event) override;
++};
++
++class AnubrekhanP1FormationAction : public MovementAction
++{
++public:
++    AnubrekhanP1FormationAction(PlayerbotAI* botAI) : MovementAction(botAI, "anub'rekhan p1 formation") {}
++    bool Execute(Event event) override;
++};
++
++class FaerlinaPetDisciplineAction : public Action
++{
++public:
++    FaerlinaPetDisciplineAction(PlayerbotAI* botAI) : Action(botAI, "faerlina pet discipline") {}
++    bool Execute(Event event) override;
++    bool isUseful() override;
++};
++
++class FaerlinaChooseTargetAction : public AttackAction
++{
++public:
++    FaerlinaChooseTargetAction(PlayerbotAI* botAI) : AttackAction(botAI, "faerlina choose target") {}
++    bool Execute(Event event) override;
++};
++
++class FaerlinaPositionAction : public MovementAction
++{
++public:
++    FaerlinaPositionAction(PlayerbotAI* botAI) : MovementAction(botAI, "faerlina position") {}
++    bool Execute(Event event) override;
++};
++
++class FaerlinaMindControlAction : public MovementAction
++{
++public:
++    FaerlinaMindControlAction(PlayerbotAI* botAI) : MovementAction(botAI, "faerlina mind control") {}
++    bool Execute(Event event) override;
++};
++
++class MaexxnaBloodlustAction : public Action
++{
++public:
++    MaexxnaBloodlustAction(PlayerbotAI* botAI) : Action(botAI, "maexxna bloodlust") {}
++    bool Execute(Event event) override;
++};
++
++class MaexxnaDispelNecroticPoisonAction : public Action
++{
++public:
++    MaexxnaDispelNecroticPoisonAction(PlayerbotAI* botAI) : Action(botAI, "maexxna dispel necrotic poison") {}
++    bool Execute(Event event) override;
++};
++
++class MaexxnaChooseTargetAction : public AttackAction
++{
++public:
++    MaexxnaChooseTargetAction(PlayerbotAI* botAI) : AttackAction(botAI, "maexxna choose target") {}
++    bool Execute(Event event) override;
++};
++
++class MaexxnaPositionAction : public MovementAction
++{
++public:
++    MaexxnaPositionAction(PlayerbotAI* botAI) : MovementAction(botAI, "maexxna position") {}
++    bool Execute(Event event) override;
++};
++
+ class GluthChooseTargetAction : public AttackAction
+ {
+ public:
+diff --git a/src/Ai/Raid/Naxx/Action/NaxxActions_Anubrekhan.cpp b/src/Ai/Raid/Naxx/Action/NaxxActions_Anubrekhan.cpp
+index e4beab3..825635a 100644
+--- a/src/Ai/Raid/Naxx/Action/NaxxActions_Anubrekhan.cpp
++++ b/src/Ai/Raid/Naxx/Action/NaxxActions_Anubrekhan.cpp
+@@ -5,8 +5,43 @@
+  */
+ 
+ #include "NaxxActions.h"
++#include "Group.h"
+ #include "ObjectGuid.h"
+ #include "Playerbots.h"
++#include <cmath>
++#include <initializer_list>
++
++namespace
++{
++constexpr float ANUB_ROOM_CENTER_X = 3272.49f;
++constexpr float ANUB_ROOM_CENTER_Y = -3476.27f;
++constexpr float ANUB_FORMATION_RADIUS = 4.5f;
++constexpr float ANUB_FORMATION_ARC_STEP = 2.0f * M_PI / 3.0f;
++constexpr float ANUB_FORMATION_ANGLE_OFFSET = M_PI / 3.0f;
++constexpr float ANUB_RANGED_BASE_RADIUS = 30.5f;
++constexpr float ANUB_RANGED_ROW_SPACING = 3.0f;
++constexpr float ANUB_RANGED_ANGLE_STEP = M_PI / 6.0f;
++constexpr float ANUB_RANGED_TANGENTIAL_OFFSET = 1.5f;
++constexpr float ANUB_FORMATION_MOVE_THRESHOLD = 3.0f;
++
++bool IsGroupMainTank(Player* bot, Player* member)
++{
++    if (!bot || !member)
++        return false;
++
++    Group* group = bot->GetGroup();
++    if (!group)
++        return false;
++
++    for (Group::MemberSlot const& slot : group->GetMemberSlots())
++    {
++        if (slot.guid == member->GetGUID())
++            return (slot.flags & MEMBER_FLAG_MAINTANK) != 0;
++    }
++
++    return false;
++}
++} // namespace
+ 
+ bool AnubrekhanChooseTargetAction::Execute(Event /*event*/)
+ {
+@@ -81,3 +116,187 @@ bool AnubrekhanPositionAction::Execute(Event /*event*/)
+     }
+     return false;
+ }
++
++bool AnubrekhanHealMainTankAction::Execute(Event /*event*/)
++{
++    Unit* boss = AI_VALUE2(Unit*, "find target", "anub'rekhan");
++    if (!boss || !boss->IsAlive())
++        return false;
++
++    if (bot->getClass() != CLASS_PALADIN || !PlayerbotAI::IsHeal(bot, true))
++        return false;
++
++    Player* tank = GetNaxxGroupMember(botAI, bot);
++    if (!tank || !tank->IsAlive() || tank->GetHealthPct() >= 95.0f)
++        return false;
++
++    std::vector<Player*> members = botAI->GetAllPlayersInGroup();
++    if (members.empty())
++        members.push_back(bot);
++
++    int paladinHealersBefore = 0;
++    bool botFound = false;
++    for (Player* member : members)
++    {
++        if (!member || !member->IsAlive() || member->GetMapId() != bot->GetMapId())
++            continue;
++        if (!PlayerbotAI::IsHeal(member, true) || member->getClass() != CLASS_PALADIN)
++            continue;
++
++        if (member == bot)
++        {
++            botFound = true;
++            break;
++        }
++
++        ++paladinHealersBefore;
++    }
++
++    if (!botFound || paladinHealersBefore >= 2)
++        return false;
++
++    auto tryCast = [&](std::initializer_list<char const*> spells, Unit* target) -> bool
++    {
++        for (char const* spell : spells)
++        {
++            if (botAI->CanCastSpell(spell, target) && botAI->CastSpell(spell, target))
++                return true;
++        }
++        return false;
++    };
++
++    if (!botAI->HasAura("sacred shield", tank) && tryCast({"sacred shield"}, tank))
++        return true;
++
++    float tankHealthPct = tank->GetHealthPct();
++    if (tankHealthPct < 25.0f)
++    {
++        if (tryCast({"lay on hands", "holy shock", "holy light"}, tank))
++            return true;
++    }
++    else if (tankHealthPct < 45.0f)
++    {
++        if (tryCast({"holy light"}, tank))
++            return true;
++    }
++    else if (tankHealthPct < 65.0f)
++    {
++        if (tryCast({"holy light", "flash of light"}, tank))
++            return true;
++    }
++    else if (tryCast({"flash of light"}, tank))
++    {
++        return true;
++    }
++
++    float manaPct = bot->GetPowerPct(POWER_MANA);
++    if (manaPct >= 60.0f)
++        return false;
++
++    if (manaPct >= 30.0f)
++        return tryCast({"divine illumination"}, bot);
++
++    if (tryCast({"divine illumination"}, bot))
++        return true;
++
++    return tryCast({"divine favor"}, bot);
++}
++
++bool AnubrekhanP1FormationAction::Execute(Event /*event*/)
++{
++    Unit* boss = AI_VALUE2(Unit*, "find target", "anub'rekhan");
++    if (!boss || !boss->IsAlive())
++        return false;
++
++    if (NaxxSpellIds::HasAnyAura(
++            boss, {NaxxSpellIds::LocustSwarm10, NaxxSpellIds::LocustSwarm10Alt, NaxxSpellIds::LocustSwarm25}) ||
++        botAI->HasAura("locust swarm", boss))
++        return false;
++
++    if (PlayerbotAI::IsTank(bot, true) || IsGroupMainTank(bot, bot))
++        return false;
++
++    bool const isRanged = PlayerbotAI::IsRanged(bot, true);
++    if (!isRanged)
++    {
++        auto hasCryptGuard = [&](GuidVector const& guids)
++        {
++            for (ObjectGuid const guid : guids)
++            {
++                Unit* unit = botAI->GetUnit(guid);
++                if (unit && unit->IsAlive() && unit->GetEntry() == NaxxSpellIds::AnubCryptGuard)
++                    return true;
++            }
++
++            return false;
++        };
++
++        GuidVector const nearby = AI_VALUE(GuidVector, "nearest hostile npcs");
++        GuidVector const attackers = AI_VALUE(GuidVector, "attackers");
++        if (hasCryptGuard(nearby) || hasCryptGuard(attackers))
++            return false;
++    }
++
++    std::vector<Player*> members = botAI->GetAllPlayersInGroup();
++    if (members.empty())
++        return false;
++
++    int botIndex = -1;
++    int sameRangeCount = 0;
++    for (Player* member : members)
++    {
++        if (!member || !member->IsAlive() || member->GetMapId() != bot->GetMapId())
++            continue;
++        if (!GET_PLAYERBOT_AI(member))
++            continue;
++        if (PlayerbotAI::IsTank(member, true) || IsGroupMainTank(bot, member))
++            continue;
++        if (PlayerbotAI::IsRanged(member, true) != isRanged)
++            continue;
++
++        if (member == bot)
++            botIndex = sameRangeCount;
++
++        ++sameRangeCount;
++    }
++
++    if (botIndex < 0 || sameRangeCount == 0)
++        return false;
++
++    float const bossAngle = std::atan2(ANUB_ROOM_CENTER_Y - boss->GetPositionY(),
++                                       ANUB_ROOM_CENTER_X - boss->GetPositionX());
++
++    float targetX;
++    float targetY;
++
++    if (!isRanged)
++    {
++        float spacing = sameRangeCount < 2 ? 0.0f : ANUB_FORMATION_ARC_STEP / (sameRangeCount - 1);
++        float angle = botIndex * spacing + bossAngle - ANUB_FORMATION_ANGLE_OFFSET;
++        targetX = boss->GetPositionX() + ANUB_FORMATION_RADIUS * std::cos(angle);
++        targetY = boss->GetPositionY() + ANUB_FORMATION_RADIUS * std::sin(angle);
++    }
++    else
++    {
++        int row = (botIndex >> 1) / 6;
++        int pairsInRow = ((sameRangeCount + 1) >> 1) - row * 6;
++        if (pairsInRow > 6)
++            pairsInRow = 6;
++
++        float rowRadius = row * ANUB_RANGED_ROW_SPACING + ANUB_RANGED_BASE_RADIUS;
++        float rowAngle = (bossAngle - (pairsInRow - 1) * 0.5f * ANUB_RANGED_ANGLE_STEP) +
++                         ((botIndex >> 1) - row * 6) * ANUB_RANGED_ANGLE_STEP;
++        float radialOffset = (botIndex & 1) == 0 ? -ANUB_RANGED_TANGENTIAL_OFFSET : ANUB_RANGED_TANGENTIAL_OFFSET;
++        float sinAngle = std::sin(rowAngle);
++        float cosAngle = std::cos(rowAngle);
++
++        targetX = boss->GetPositionX() + radialOffset * (-sinAngle) + rowRadius * cosAngle;
++        targetY = boss->GetPositionY() + radialOffset * cosAngle + rowRadius * sinAngle;
++    }
++
++    if (bot->GetDistance2d(targetX, targetY) <= ANUB_FORMATION_MOVE_THRESHOLD)
++        return false;
++
++    return MoveTo(bot->GetMapId(), targetX, targetY, boss->GetPositionZ(), false, false, false, false,
++                  MovementPriority::MOVEMENT_COMBAT);
++}
+diff --git a/src/Ai/Raid/Naxx/Action/NaxxActions_Faerlina.cpp b/src/Ai/Raid/Naxx/Action/NaxxActions_Faerlina.cpp
+index 817345b..55bdece 100644
+--- a/src/Ai/Raid/Naxx/Action/NaxxActions_Faerlina.cpp
++++ b/src/Ai/Raid/Naxx/Action/NaxxActions_Faerlina.cpp
+@@ -4,4 +4,328 @@
+  * or (at your option) any later version.
+  */
+ 
+-// Reserved for Faerlina-specific actions.
++#include "NaxxActions.h"
++#include "Map.h"
++#include "Pet.h"
++#include "Playerbots.h"
++#include <algorithm>
++#include <cmath>
++#include <mutex>
++#include <unordered_map>
++
++namespace
++{
++constexpr uint32 NPC_FAERLINA_FOLLOWER_10 = 16505;
++constexpr uint32 NPC_FAERLINA_FOLLOWER_25 = 29273;
++constexpr uint32 NPC_FAERLINA_WORSHIPPER_10 = 16506;
++constexpr uint32 NPC_FAERLINA_WORSHIPPER_25 = 29274;
++constexpr float FAERLINA_POSITION_X = 3353.25f;
++constexpr float FAERLINA_POSITION_Y = -3620.10f;
++constexpr float FAERLINA_POSITION_RADIUS = 2.0f;
++constexpr float FAERLINA_FOLLOW_RADIUS = 1.5f;
++constexpr float FAERLINA_SPECIAL_VECTOR_X = -34.6f;
++constexpr float FAERLINA_SPECIAL_VECTOR_Y = -75.75f;
++constexpr float FAERLINA_SPECIAL_RADIUS = 17.0f;
++constexpr uint32 SPELL_MIND_CONTROL = 605;
++constexpr float FAERLINA_MIND_CONTROL_RANGE = 16.0f;
++constexpr uint32 SPELL_FRENZY = 28798;
++constexpr uint32 SPELL_FRENZY_25 = 54100;
++constexpr uint32 SPELL_WIDOWS_EMBRACE_10 = 28732;
++constexpr uint32 SPELL_WIDOWS_EMBRACE_25 = 54097;
++constexpr uint32 FAERLINA_MIND_CONTROL_PREPARE_MS = 45000;
++constexpr uint32 FAERLINA_MIND_CONTROL_CAST_MS = 55000;
++constexpr uint32 FAERLINA_PET_DISCIPLINE_COOLDOWN_MS = 500;
++
++std::mutex& GetPetDisciplineMutex()
++{
++    static std::mutex mutex;
++    return mutex;
++}
++
++std::unordered_map<uint64, uint32>& GetPetDisciplineTimestamps()
++{
++    static std::unordered_map<uint64, uint32> timestamps;
++    return timestamps;
++}
++
++bool IsPetDisciplineReady(Unit* unit)
++{
++    if (!unit)
++        return false;
++
++    std::lock_guard<std::mutex> lock(GetPetDisciplineMutex());
++    auto const& timestamps = GetPetDisciplineTimestamps();
++    auto itr = timestamps.find(unit->GetGUID().GetRawValue());
++    return itr == timestamps.end() || getMSTime() - itr->second >= FAERLINA_PET_DISCIPLINE_COOLDOWN_MS;
++}
++
++void MarkPetDiscipline(Unit* unit)
++{
++    if (!unit)
++        return;
++
++    std::lock_guard<std::mutex> lock(GetPetDisciplineMutex());
++    GetPetDisciplineTimestamps()[unit->GetGUID().GetRawValue()] = getMSTime();
++}
++
++bool IsFaerlinaWorshipper(Unit* unit)
++{
++    return unit && (unit->GetEntry() == NPC_FAERLINA_WORSHIPPER_10 ||
++                    unit->GetEntry() == NPC_FAERLINA_WORSHIPPER_25);
++}
++
++bool IsFaerlinaFollower(Unit* unit)
++{
++    return unit && (unit->GetEntry() == NPC_FAERLINA_FOLLOWER_10 ||
++                    unit->GetEntry() == NPC_FAERLINA_FOLLOWER_25);
++}
++
++bool IsFirstMindControlPriest(Player* bot, PlayerbotAI* botAI)
++{
++    if (!bot || bot->getClass() != CLASS_PRIEST || !bot->GetGroup() || !bot->HasSpell(SPELL_MIND_CONTROL))
++        return false;
++
++    for (Player* member : botAI->GetAllPlayersInGroup())
++    {
++        if (!member || member->getClass() != CLASS_PRIEST || !member->HasSpell(SPELL_MIND_CONTROL))
++            continue;
++
++        return member == bot;
++    }
++
++    return false;
++}
++
++std::vector<Unit*> GetFaerlinaControlledUnits(Player* bot)
++{
++    std::vector<Unit*> units;
++    if (!bot)
++        return units;
++
++    for (Unit* unit : bot->m_Controlled)
++    {
++        if (unit && unit->IsAlive() && unit->IsCreature())
++            units.push_back(unit);
++    }
++
++    return units;
++}
++} // namespace
++
++bool FaerlinaPetDisciplineAction::isUseful()
++{
++    Unit* boss = AI_VALUE2(Unit*, "find target", "grand widow faerlina");
++    if (!boss || !boss->IsAlive())
++        return false;
++
++    for (Unit* unit : GetFaerlinaControlledUnits(bot))
++    {
++        if (IsFaerlinaWorshipper(unit->GetVictim()) && IsPetDisciplineReady(unit))
++            return true;
++    }
++
++    return false;
++}
++
++bool FaerlinaPetDisciplineAction::Execute(Event /*event*/)
++{
++    Unit* boss = AI_VALUE2(Unit*, "find target", "grand widow faerlina");
++    if (!boss || !boss->IsAlive())
++        return false;
++
++    Unit* target = AI_VALUE(Unit*, "current target");
++    if (!IsFaerlinaWorshipper(target))
++        target = nullptr;
++
++    for (Unit* unit : GetFaerlinaControlledUnits(bot))
++    {
++        if (!IsFaerlinaWorshipper(unit->GetVictim()) || !IsPetDisciplineReady(unit))
++            continue;
++
++        MarkPetDiscipline(unit);
++        if (target)
++            unit->Attack(target, true);
++        else
++            unit->AttackStop();
++    }
++
++    return false;
++}
++
++bool FaerlinaChooseTargetAction::Execute(Event /*event*/)
++{
++    Unit* boss = AI_VALUE2(Unit*, "find target", "grand widow faerlina");
++    if (!boss || !boss->IsAlive())
++        return false;
++
++    if (PlayerbotAI::IsHeal(bot))
++        return false;
++
++    if (PlayerbotAI::IsTank(bot, true) || GetNaxxGroupMember(botAI, bot) == bot)
++        return Attack(boss);
++
++    Unit* target = nullptr;
++    float bestHealthPct = 101.0f;
++    auto consider = [&](GuidVector const& guids)
++    {
++        for (ObjectGuid const guid : guids)
++        {
++            Unit* unit = botAI->GetUnit(guid);
++            if (!unit || !unit->IsAlive() || !IsFaerlinaFollower(unit))
++                continue;
++
++            float healthPct = unit->GetHealthPct();
++            if (!target || healthPct < bestHealthPct ||
++                (healthPct == bestHealthPct &&
++                 unit->GetGUID().GetRawValue() < target->GetGUID().GetRawValue()))
++            {
++                target = unit;
++                bestHealthPct = healthPct;
++            }
++        }
++    };
++
++    GuidVector const nearby = AI_VALUE(GuidVector, "nearest hostile npcs");
++    consider(nearby);
++    GuidVector const attackers = AI_VALUE(GuidVector, "attackers");
++    consider(attackers);
++
++    if (!target)
++        return Attack(boss);
++
++    return Attack(target);
++}
++
++bool FaerlinaPositionAction::Execute(Event /*event*/)
++{
++    Unit* boss = AI_VALUE2(Unit*, "find target", "grand widow faerlina");
++    if (!boss || !boss->IsAlive())
++        return false;
++
++    NaxxFaerlinaTimers::UpdateFightStart(boss, bot);
++
++    if (AI_VALUE(Aura*, "area debuff"))
++        return false;
++
++    if (GetNaxxGroupMember(botAI, bot) != bot)
++    {
++        Player* follow = nullptr;
++        float bestDistance = 0.0f;
++
++        for (Player* member : botAI->GetAllPlayersInGroup())
++        {
++            if (!member || member == bot || !member->IsAlive() || member->GetMapId() != bot->GetMapId())
++                continue;
++            if (member->GetVictim() == bot)
++                continue;
++
++            float distance = bot->GetDistance(member);
++            if (!follow || distance < bestDistance)
++            {
++                follow = member;
++                bestDistance = distance;
++            }
++        }
++
++        if (follow)
++        {
++            if (bestDistance <= FAERLINA_FOLLOW_RADIUS)
++                return false;
++
++            return MoveTo(bot->GetMapId(), follow->GetPositionX(), follow->GetPositionY(), follow->GetPositionZ(),
++                          false, false, false, false, MovementPriority::MOVEMENT_COMBAT);
++        }
++    }
++
++    if (NaxxFaerlinaTimers::FightStartedAtLeast(boss, 2000))
++    {
++        float const length = std::sqrt(FAERLINA_SPECIAL_VECTOR_X * FAERLINA_SPECIAL_VECTOR_X +
++                                       FAERLINA_SPECIAL_VECTOR_Y * FAERLINA_SPECIAL_VECTOR_Y);
++        float const targetX = FAERLINA_POSITION_X + FAERLINA_SPECIAL_VECTOR_X / length * FAERLINA_SPECIAL_RADIUS;
++        float const targetY = FAERLINA_POSITION_Y + FAERLINA_SPECIAL_VECTOR_Y / length * FAERLINA_SPECIAL_RADIUS;
++
++        if (bot->GetDistance2d(targetX, targetY) <= FAERLINA_FOLLOW_RADIUS)
++            return false;
++
++        return MoveTo(bot->GetMapId(), targetX, targetY, boss->GetPositionZ(), false, false, false, false,
++                      MovementPriority::MOVEMENT_COMBAT);
++    }
++
++    if (bot->GetDistance2d(FAERLINA_POSITION_X, FAERLINA_POSITION_Y) <= FAERLINA_POSITION_RADIUS)
++        return false;
++
++    return MoveTo(bot->GetMapId(), FAERLINA_POSITION_X, FAERLINA_POSITION_Y, boss->GetPositionZ(), false, false,
++                  false, false, MovementPriority::MOVEMENT_COMBAT);
++}
++
++bool FaerlinaMindControlAction::Execute(Event /*event*/)
++{
++    Unit* boss = AI_VALUE2(Unit*, "find target", "grand widow faerlina");
++    if (!boss || !boss->IsAlive())
++        return false;
++
++    if (bot->getClass() != CLASS_PRIEST)
++        return false;
++
++    if (!bot->IsInCombat() || !IsFirstMindControlPriest(bot, botAI))
++        return false;
++
++    bool const bossFrenzy = boss->HasAura(SPELL_FRENZY) || boss->HasAura(SPELL_FRENZY_25);
++
++    if (Unit* charm = bot->GetCharm())
++    {
++        if (bossFrenzy)
++        {
++            uint32 spellId = boss->GetMap()->Is25ManRaid() ? SPELL_WIDOWS_EMBRACE_25 : SPELL_WIDOWS_EMBRACE_10;
++            charm->CastSpell(boss, spellId, true);
++            NaxxFaerlinaTimers::SetLastWidowsEmbrace(boss);
++            return true;
++        }
++
++        return false;
++    }
++
++    uint32 const lastWidowsEmbrace = NaxxFaerlinaTimers::GetLastWidowsEmbrace(boss);
++    uint32 const elapsed = lastWidowsEmbrace ? getMSTime() - lastWidowsEmbrace : 0;
++    bool const prepareMindControl =
++        !bossFrenzy && lastWidowsEmbrace != 0 && elapsed >= FAERLINA_MIND_CONTROL_PREPARE_MS;
++    bool const castMindControl =
++        bossFrenzy || (!bossFrenzy && lastWidowsEmbrace != 0 && elapsed >= FAERLINA_MIND_CONTROL_CAST_MS);
++    if (!prepareMindControl && !castMindControl)
++        return false;
++
++    Unit* target = nullptr;
++    float bestDistance = 0.0f;
++    auto consider = [&](GuidVector const& guids)
++    {
++        for (ObjectGuid const guid : guids)
++        {
++            Unit* unit = botAI->GetUnit(guid);
++            if (!unit || !unit->IsAlive() || !IsFaerlinaWorshipper(unit))
++                continue;
++
++            float distance = bot->GetDistance(unit);
++            if (!target || distance < bestDistance)
++            {
++                target = unit;
++                bestDistance = distance;
++            }
++        }
++    };
++
++    GuidVector const nearby = AI_VALUE(GuidVector, "nearest hostile npcs");
++    consider(nearby);
++    GuidVector const attackers = AI_VALUE(GuidVector, "attackers");
++    consider(attackers);
++
++    if (!target)
++        return false;
++
++    if (bestDistance > FAERLINA_MIND_CONTROL_RANGE)
++        return MoveTo(target, FAERLINA_MIND_CONTROL_RANGE, MovementPriority::MOVEMENT_COMBAT);
++
++    if (!castMindControl || !botAI->CanCastSpell(SPELL_MIND_CONTROL, target))
++        return false;
++
++    return botAI->CastSpell(SPELL_MIND_CONTROL, target);
++}
+diff --git a/src/Ai/Raid/Naxx/Action/NaxxActions_Maexxna.cpp b/src/Ai/Raid/Naxx/Action/NaxxActions_Maexxna.cpp
+index 6308167..b718d37 100644
+--- a/src/Ai/Raid/Naxx/Action/NaxxActions_Maexxna.cpp
++++ b/src/Ai/Raid/Naxx/Action/NaxxActions_Maexxna.cpp
+@@ -4,4 +4,214 @@
+  * or (at your option) any later version.
+  */
+ 
+-// Reserved for Maexxna-specific actions.
++#include "NaxxActions.h"
++#include "ObjectGuid.h"
++#include "Playerbots.h"
++#include <initializer_list>
++
++namespace
++{
++constexpr float MAEXXNA_BLOODLUST_HEALTH_PCT = 30.0f;
++constexpr uint32 NPC_MAEXXNA_SPIDERLING_10 = 17055;
++constexpr uint32 NPC_MAEXXNA_SPIDERLING_25 = 29279;
++constexpr uint32 NPC_WEB_WRAP_10 = 16486;
++constexpr uint32 NPC_WEB_WRAP_25 = 30183;
++constexpr float MAEXXNA_POSITION_P1_X = 3513.2538f;
++constexpr float MAEXXNA_POSITION_P1_Y = -3923.9228f;
++constexpr float MAEXXNA_POSITION_P2_X = 3498.8873f;
++constexpr float MAEXXNA_POSITION_P2_Y = -3905.9617f;
++constexpr float MAEXXNA_POSITION_LEADER_RADIUS = 1.5f;
++constexpr float MAEXXNA_POSITION_SPIDERLING_RADIUS = 2.0f;
++constexpr float MAEXXNA_POSITION_MOVE_AWAY_DISTANCE = 4.0f;
++} // namespace
++
++bool MaexxnaBloodlustAction::Execute(Event /*event*/)
++{
++    Unit* boss = AI_VALUE2(Unit*, "find target", "maexxna");
++    if (!boss || !boss->IsAlive())
++        return false;
++
++    if (boss->GetHealthPct() > MAEXXNA_BLOODLUST_HEALTH_PCT)
++        return false;
++
++    if (bot->getClass() != CLASS_SHAMAN)
++        return false;
++
++    uint32 spellId = bot->GetTeamId() == TEAM_HORDE ? NaxxSpellIds::Bloodlust : NaxxSpellIds::Heroism;
++    if (!botAI->CanCastSpell(spellId, bot))
++        return false;
++
++    return botAI->CastSpell(spellId, bot);
++}
++
++bool MaexxnaDispelNecroticPoisonAction::Execute(Event /*event*/)
++{
++    Unit* boss = AI_VALUE2(Unit*, "find target", "maexxna");
++    if (!boss || !boss->IsAlive() || !bot)
++        return false;
++
++    Player* target = GetNaxxGroupMember(botAI, bot);
++    if (!target || !target->IsAlive())
++        return false;
++
++    if (!NaxxSpellIds::HasAnyAura(target,
++                                  {NaxxSpellIds::NecroticPoison10, NaxxSpellIds::NecroticPoison25}) &&
++        !botAI->HasAuraToDispel(target, DISPEL_POISON))
++        return false;
++
++    if (botAI->CanCastSpell(NaxxSpellIds::AbolishPoison, target))
++        return botAI->CastSpell(NaxxSpellIds::AbolishPoison, target);
++
++    if (botAI->CanCastSpell(NaxxSpellIds::Cleanse, target))
++        return botAI->CastSpell(NaxxSpellIds::Cleanse, target);
++
++    if (botAI->CanCastSpell(NaxxSpellIds::CleanseSpirit, target))
++        return botAI->CastSpell(NaxxSpellIds::CleanseSpirit, target);
++
++    return false;
++}
++
++bool MaexxnaChooseTargetAction::Execute(Event /*event*/)
++{
++    Unit* boss = AI_VALUE2(Unit*, "find target", "maexxna");
++    if (!boss || !boss->IsAlive())
++        return false;
++
++    auto findTarget = [&](std::initializer_list<uint32> entries) -> Unit*
++    {
++        Unit* result = nullptr;
++        auto consider = [&](GuidVector const& guids)
++        {
++            for (ObjectGuid const guid : guids)
++            {
++                Unit* unit = botAI->GetUnit(guid);
++                if (!unit || !unit->IsAlive())
++                    continue;
++
++                bool matches = false;
++                for (uint32 entry : entries)
++                {
++                    if (unit->GetEntry() == entry)
++                    {
++                        matches = true;
++                        break;
++                    }
++                }
++
++                if (!matches)
++                    continue;
++
++                if (!result || unit->GetGUID().GetRawValue() < result->GetGUID().GetRawValue())
++                    result = unit;
++            }
++        };
++
++        GuidVector const nearby = AI_VALUE(GuidVector, "nearest hostile npcs");
++        consider(nearby);
++        GuidVector const attackers = AI_VALUE(GuidVector, "attackers");
++        consider(attackers);
++        return result;
++    };
++
++    if (GetNaxxGroupMember(botAI, bot) == bot)
++        return Attack(boss);
++
++    if (bot->GetGroup() && GetNaxxGroupMember(botAI, bot) != bot)
++    {
++        if (Unit* spiderling = findTarget({NPC_MAEXXNA_SPIDERLING_10, NPC_MAEXXNA_SPIDERLING_25}))
++            return Attack(spiderling);
++
++        return false;
++    }
++
++    if (!PlayerbotAI::IsHeal(bot))
++    {
++        if (Unit* webWrap = findTarget({NPC_WEB_WRAP_10, NPC_WEB_WRAP_25}))
++            return Attack(webWrap);
++
++        if (Unit* spiderling = findTarget({NPC_MAEXXNA_SPIDERLING_10, NPC_MAEXXNA_SPIDERLING_25}))
++            return Attack(spiderling);
++
++        return Attack(boss);
++    }
++
++    if (!PlayerbotAI::IsDps(bot, true) || PlayerbotAI::IsTank(bot, true))
++    {
++        if (Unit* spiderling = findTarget({NPC_MAEXXNA_SPIDERLING_10, NPC_MAEXXNA_SPIDERLING_25}))
++            return Attack(spiderling);
++
++        return Attack(boss);
++    }
++
++    return Attack(boss);
++}
++
++bool MaexxnaPositionAction::Execute(Event /*event*/)
++{
++    Unit* boss = AI_VALUE2(Unit*, "find target", "maexxna");
++    if (!boss || !boss->IsAlive())
++        return false;
++
++    if (AI_VALUE(Aura*, "area debuff"))
++        return false;
++
++    if (GetNaxxGroupMember(botAI, bot) == bot)
++    {
++        if (bot->GetDistance2d(MAEXXNA_POSITION_P1_X, MAEXXNA_POSITION_P1_Y) <= MAEXXNA_POSITION_LEADER_RADIUS)
++            return false;
++
++        return MoveTo(bot->GetMapId(), MAEXXNA_POSITION_P1_X, MAEXXNA_POSITION_P1_Y, boss->GetPositionZ(), false,
++                      false, false, false, MovementPriority::MOVEMENT_COMBAT);
++    }
++
++    auto findTarget = [&](std::initializer_list<uint32> entries) -> Unit*
++    {
++        Unit* result = nullptr;
++        auto consider = [&](GuidVector const& guids)
++        {
++            for (ObjectGuid const guid : guids)
++            {
++                Unit* unit = botAI->GetUnit(guid);
++                if (!unit || !unit->IsAlive())
++                    continue;
++
++                bool matches = false;
++                for (uint32 entry : entries)
++                {
++                    if (unit->GetEntry() == entry)
++                    {
++                        matches = true;
++                        break;
++                    }
++                }
++
++                if (!matches)
++                    continue;
++
++                if (!result || unit->GetGUID().GetRawValue() < result->GetGUID().GetRawValue())
++                    result = unit;
++            }
++        };
++
++        GuidVector const nearby = AI_VALUE(GuidVector, "nearest hostile npcs");
++        consider(nearby);
++        GuidVector const attackers = AI_VALUE(GuidVector, "attackers");
++        consider(attackers);
++        return result;
++    };
++
++    Unit* spiderling = findTarget({NPC_MAEXXNA_SPIDERLING_10, NPC_MAEXXNA_SPIDERLING_25});
++    if (!spiderling)
++        return false;
++
++    if (spiderling->GetVictim() == bot)
++    {
++        if (bot->GetDistance2d(MAEXXNA_POSITION_P2_X, MAEXXNA_POSITION_P2_Y) <= MAEXXNA_POSITION_SPIDERLING_RADIUS)
++            return false;
++
++        return MoveTo(bot->GetMapId(), MAEXXNA_POSITION_P2_X, MAEXXNA_POSITION_P2_Y, boss->GetPositionZ(), false,
++                      false, false, false, MovementPriority::MOVEMENT_COMBAT);
++    }
++
++    return MoveAway(spiderling, MAEXXNA_POSITION_MOVE_AWAY_DISTANCE);
++}
+diff --git a/src/Ai/Raid/Naxx/NaxxActionContext.h b/src/Ai/Raid/Naxx/NaxxActionContext.h
+index 20f4b23..3b32d1d 100644
+--- a/src/Ai/Raid/Naxx/NaxxActionContext.h
++++ b/src/Ai/Raid/Naxx/NaxxActionContext.h
+@@ -43,6 +43,18 @@ public:
+ 
+         creators["anub'rekhan choose target"] = &RaidNaxxActionContext::anubrekhan_choose_target;
+         creators["anub'rekhan position"] = &RaidNaxxActionContext::anubrekhan_position;
++        creators["anub'rekhan heal main tank"] = &RaidNaxxActionContext::anubrekhan_heal_main_tank;
++        creators["anub'rekhan p1 formation"] = &RaidNaxxActionContext::anubrekhan_p1_formation;
++
++        creators["faerlina pet discipline"] = &RaidNaxxActionContext::faerlina_pet_discipline;
++        creators["faerlina choose target"] = &RaidNaxxActionContext::faerlina_choose_target;
++        creators["faerlina position"] = &RaidNaxxActionContext::faerlina_position;
++        creators["faerlina mind control"] = &RaidNaxxActionContext::faerlina_mind_control;
++
++        creators["maexxna bloodlust"] = &RaidNaxxActionContext::maexxna_bloodlust;
++        creators["maexxna dispel necrotic poison"] = &RaidNaxxActionContext::maexxna_dispel_necrotic_poison;
++        creators["maexxna choose target"] = &RaidNaxxActionContext::maexxna_choose_target;
++        creators["maexxna position"] = &RaidNaxxActionContext::maexxna_position;
+ 
+         creators["gluth choose target"] = &RaidNaxxActionContext::gluth_choose_target;
+         creators["gluth position"] = &RaidNaxxActionContext::gluth_position;
+@@ -82,6 +94,19 @@ private:
+     static Action* kelthuzad_position(PlayerbotAI* botAI) { return new KelthuzadPositionAction(botAI); }
+     static Action* anubrekhan_choose_target(PlayerbotAI* botAI) { return new AnubrekhanChooseTargetAction(botAI); }
+     static Action* anubrekhan_position(PlayerbotAI* botAI) { return new AnubrekhanPositionAction(botAI); }
++    static Action* anubrekhan_heal_main_tank(PlayerbotAI* botAI) { return new AnubrekhanHealMainTankAction(botAI); }
++    static Action* anubrekhan_p1_formation(PlayerbotAI* botAI) { return new AnubrekhanP1FormationAction(botAI); }
++    static Action* faerlina_pet_discipline(PlayerbotAI* botAI) { return new FaerlinaPetDisciplineAction(botAI); }
++    static Action* faerlina_choose_target(PlayerbotAI* botAI) { return new FaerlinaChooseTargetAction(botAI); }
++    static Action* faerlina_position(PlayerbotAI* botAI) { return new FaerlinaPositionAction(botAI); }
++    static Action* faerlina_mind_control(PlayerbotAI* botAI) { return new FaerlinaMindControlAction(botAI); }
++    static Action* maexxna_bloodlust(PlayerbotAI* botAI) { return new MaexxnaBloodlustAction(botAI); }
++    static Action* maexxna_dispel_necrotic_poison(PlayerbotAI* botAI)
++    {
++        return new MaexxnaDispelNecroticPoisonAction(botAI);
++    }
++    static Action* maexxna_choose_target(PlayerbotAI* botAI) { return new MaexxnaChooseTargetAction(botAI); }
++    static Action* maexxna_position(PlayerbotAI* botAI) { return new MaexxnaPositionAction(botAI); }
+     static Action* gluth_choose_target(PlayerbotAI* botAI) { return new GluthChooseTargetAction(botAI); }
+     static Action* gluth_position(PlayerbotAI* botAI) { return new GluthPositionAction(botAI); }
+     static Action* gluth_slowdown(PlayerbotAI* botAI) { return new GluthSlowdownAction(botAI); }
+diff --git a/src/Ai/Raid/Naxx/NaxxBossHelper.h b/src/Ai/Raid/Naxx/NaxxBossHelper.h
+index d2b63da..dea6cf3 100644
+--- a/src/Ai/Raid/Naxx/NaxxBossHelper.h
++++ b/src/Ai/Raid/Naxx/NaxxBossHelper.h
+@@ -10,6 +10,7 @@
+ #include "AiObject.h"
+ #include "EventMap.h"
+ #include "Log.h"
++#include "Map.h"
+ #include "NamedObjectContext.h"
+ #include "NaxxSpellIds.h"
+ #include "ObjectGuid.h"
+@@ -20,13 +21,141 @@
+ #include "SharedDefines.h"
+ #include "Spell.h"
+ #include "Timer.h"
++#include <algorithm>
+ #include <array>
++#include <mutex>
+ #include <string>
++#include <unordered_map>
++#include <vector>
+ 
+ class Aura;
+ 
+ const uint32 NAXX_MAP_ID = 533;
+ 
++namespace NaxxFaerlinaTimers
++{
++struct State
++{
++    uint32 fightStart = 0;
++    uint32 lastWidowsEmbrace = 0;
++};
++
++inline std::mutex& GetMutex()
++{
++    static std::mutex mutex;
++    return mutex;
++}
++
++inline std::unordered_map<uint32, State>& GetStates()
++{
++    static std::unordered_map<uint32, State> states;
++    return states;
++}
++
++inline uint32 GetKey(Unit* unit)
++{
++    if (!unit || !unit->GetMap())
++        return 0;
++
++    return unit->GetMap()->GetInstanceId();
++}
++
++inline void UpdateFightStart(Unit* boss, Player* bot)
++{
++    uint32 const key = GetKey(boss);
++    if (!key)
++        return;
++
++    std::lock_guard<std::mutex> lock(GetMutex());
++    auto& states = GetStates();
++    if (boss && boss->IsAlive() && boss->GetVictim())
++    {
++        State& state = states[key];
++        if (!state.fightStart)
++            state.fightStart = getMSTime();
++        return;
++    }
++
++    if (!bot || !bot->IsInCombat())
++        states.erase(key);
++}
++
++inline bool FightStartedAtLeast(Unit* boss, uint32 milliseconds)
++{
++    uint32 const key = GetKey(boss);
++    if (!key)
++        return true;
++
++    std::lock_guard<std::mutex> lock(GetMutex());
++    auto const& states = GetStates();
++    auto itr = states.find(key);
++    if (itr == states.end() || !itr->second.fightStart)
++        return true;
++
++    return getMSTime() - itr->second.fightStart >= milliseconds;
++}
++
++inline uint32 GetLatestFightTimer(Unit* boss)
++{
++    uint32 const key = GetKey(boss);
++    if (!key)
++        return 0;
++
++    std::lock_guard<std::mutex> lock(GetMutex());
++    auto const& states = GetStates();
++    auto itr = states.find(key);
++    if (itr == states.end() || !itr->second.fightStart)
++        return 0;
++
++    return std::max(itr->second.fightStart, itr->second.lastWidowsEmbrace);
++}
++
++inline uint32 GetLastWidowsEmbrace(Unit* boss)
++{
++    uint32 const key = GetKey(boss);
++    if (!key)
++        return 0;
++
++    std::lock_guard<std::mutex> lock(GetMutex());
++    auto const& states = GetStates();
++    auto itr = states.find(key);
++    if (itr == states.end() || !itr->second.fightStart || !itr->second.lastWidowsEmbrace ||
++        itr->second.lastWidowsEmbrace < itr->second.fightStart)
++        return 0;
++
++    return itr->second.lastWidowsEmbrace;
++}
++
++inline void SetLastWidowsEmbrace(Unit* boss)
++{
++    uint32 const key = GetKey(boss);
++    if (!key)
++        return;
++
++    std::lock_guard<std::mutex> lock(GetMutex());
++    auto& state = GetStates()[key];
++    state.lastWidowsEmbrace = getMSTime();
++}
++} // namespace NaxxFaerlinaTimers
++
++inline Player* GetNaxxGroupMember(PlayerbotAI* botAI, Player* bot)
++{
++    if (!botAI || !bot)
++        return nullptr;
++
++    std::vector<Player*> members = botAI->GetAllPlayersInGroup();
++    if (members.empty())
++        members.push_back(bot);
++
++    for (Player* member : members)
++    {
++        if (member && member->GetMapId() == bot->GetMapId())
++            return member;
++    }
++
++    return nullptr;
++}
++
+ template <class BossAiType>
+ class GenericBossHelper : public AiObject
+ {
+diff --git a/src/Ai/Raid/Naxx/NaxxMultipliers.cpp b/src/Ai/Raid/Naxx/NaxxMultipliers.cpp
+index 01b6da8..d6cef57 100644
+--- a/src/Ai/Raid/Naxx/NaxxMultipliers.cpp
++++ b/src/Ai/Raid/Naxx/NaxxMultipliers.cpp
+@@ -28,6 +28,34 @@
+ #include "WarriorActions.h"
+ #include "WipeAction.h"
+ 
++namespace
++{
++constexpr uint32 NPC_FAERLINA = 15953;
++constexpr uint32 NPC_FAERLINA_FOLLOWER_10 = 16505;
++constexpr uint32 NPC_FAERLINA_FOLLOWER_25 = 29273;
++constexpr uint32 NPC_FAERLINA_WORSHIPPER_10 = 16506;
++constexpr uint32 NPC_FAERLINA_WORSHIPPER_25 = 29274;
++constexpr uint32 SPELL_MIND_CONTROL = 605;
++constexpr uint32 SPELL_FAERLINA_FRENZY_10 = 28798;
++constexpr uint32 SPELL_FAERLINA_FRENZY_25 = 54100;
++
++bool IsFirstMindControlPriest(Player* bot, PlayerbotAI* botAI)
++{
++    if (!bot || bot->getClass() != CLASS_PRIEST || !bot->GetGroup() || !bot->HasSpell(SPELL_MIND_CONTROL))
++        return false;
++
++    for (Player* member : botAI->GetAllPlayersInGroup())
++    {
++        if (!member || member->getClass() != CLASS_PRIEST || !member->HasSpell(SPELL_MIND_CONTROL))
++            continue;
++
++        return member == bot;
++    }
++
++    return false;
++}
++} // namespace
++
+ float GrobbulusMultiplier::GetValue(Action* action)
+ {
+     Unit* boss = AI_VALUE2(Unit*, "find target", "grobbulus");
+@@ -228,13 +256,188 @@ float AnubrekhanGenericMultiplier::GetValue(Action* action)
+     if (!boss)
+         return 1.0f;
+ 
+-    if (NaxxSpellIds::HasAnyAura(
+-            boss, {NaxxSpellIds::LocustSwarm10, NaxxSpellIds::LocustSwarm10Alt, NaxxSpellIds::LocustSwarm25}) ||
+-        botAI->HasAura("locust swarm", boss))
++    if (dynamic_cast<FleeAction*>(action) || dynamic_cast<AvoidAoeAction*>(action) ||
++        dynamic_cast<CombatFormationMoveAction*>(action) || dynamic_cast<DpsAssistAction*>(action) ||
++        dynamic_cast<TankAssistAction*>(action))
++        return 0.0f;
++
++    if (dynamic_cast<ReachPartyMemberToHealAction*>(action))
++        return 1.0f;
++
++    if (dynamic_cast<ReachTargetAction*>(action))
++    {
++        if (PlayerbotAI::IsTank(bot, true))
++            return 1.0f;
++
++        if (!PlayerbotAI::IsMelee(bot, true))
++            return 0.0f;
++
++        GuidVector const npcs = AI_VALUE(GuidVector, "nearest hostile npcs");
++        for (ObjectGuid const guid : npcs)
++        {
++            Unit* unit = botAI->GetUnit(guid);
++            if (unit && unit->IsAlive() && unit->GetEntry() == NaxxSpellIds::AnubCryptGuard)
++                return 1.0f;
++        }
++
++        return 0.0f;
++    }
++
++    return 1.0f;
++}
++
++float MaexxnaGenericMultiplier::GetValue(Action* action)
++{
++    Unit* boss = AI_VALUE2(Unit*, "find target", "maexxna");
++    if (!boss || !boss->IsAlive())
++        return 1.0f;
++
++    std::string const name = action->getName();
++    if (name == "maexxna dispel necrotic poison")
++        return 1.0f;
++
++    if (name == "cure poison on party" || name == "abolish poison on party" || name == "purify poison on party" ||
++        name == "cleanse poison on party" || name == "cleanse spirit poison on party" ||
++        name == "cure toxins poison on party")
++        return 0.0f;
++
++    if (dynamic_cast<CombatFormationMoveAction*>(action) || dynamic_cast<DpsAssistAction*>(action) ||
++        dynamic_cast<TankAssistAction*>(action) || dynamic_cast<CastDebuffSpellOnAttackerAction*>(action) ||
++        name == "rear flank")
++        return 0.0f;
++
++    Unit* target = action->GetTarget();
++    if (target && (target->GetEntry() == NaxxSpellIds::WebWrap10 || target->GetEntry() == NaxxSpellIds::WebWrap25))
++    {
++        if (!(PlayerbotAI::IsDps(bot, true) && !PlayerbotAI::IsTank(bot, true)))
++            return 0.0f;
++    }
++
++    if (dynamic_cast<PetAttackAction*>(action))
++    {
++        Unit* currentTarget = AI_VALUE(Unit*, "current target");
++        if (currentTarget &&
++            (currentTarget->GetEntry() == NaxxSpellIds::WebWrap10 || currentTarget->GetEntry() == NaxxSpellIds::WebWrap25))
++            return 0.0f;
++    }
++
++    if (GetNaxxGroupMember(botAI, bot) == bot)
++    {
++        if (dynamic_cast<DpsAoeAction*>(action))
++            return 0.0f;
++
++        if (target &&
++            (target->GetEntry() == NaxxSpellIds::WebWrap10 || target->GetEntry() == NaxxSpellIds::WebWrap25 ||
++             target->GetEntry() == NaxxSpellIds::MaexxnaSpiderling10 ||
++             target->GetEntry() == NaxxSpellIds::MaexxnaSpiderling25))
++            return 0.0f;
++    }
++
++    return 1.0f;
++}
++
++float FaerlinaGenericMultiplier::GetValue(Action* action)
++{
++    Unit* boss = AI_VALUE2(Unit*, "find target", "grand widow faerlina");
++    NaxxFaerlinaTimers::UpdateFightStart(boss, bot);
++
++    if (!boss || !boss->IsAlive())
++        return 1.0f;
++
++    if (bot->IsInCombat() && IsFirstMindControlPriest(bot, botAI))
++    {
++        uint32 const latestTimer = NaxxFaerlinaTimers::GetLatestFightTimer(boss);
++        if (latestTimer && getMSTime() - latestTimer >= 45000 &&
++            (dynamic_cast<ReachTargetAction*>(action) || dynamic_cast<FollowAction*>(action)))
++            return 0.0f;
++    }
++
++    if ((boss->HasAura(SPELL_FAERLINA_FRENZY_10) || boss->HasAura(SPELL_FAERLINA_FRENZY_25)) &&
++        IsFirstMindControlPriest(bot, botAI) && action->getName() != "faerlina mind control")
++        return 0.0f;
++
++    if (dynamic_cast<FleeAction*>(action) || dynamic_cast<CombatFormationMoveAction*>(action) ||
++        dynamic_cast<DpsAssistAction*>(action) || dynamic_cast<TankAssistAction*>(action) ||
++        dynamic_cast<CastDebuffSpellOnAttackerAction*>(action))
++        return 0.0f;
++
++    if (bot->IsInCombat() && GetNaxxGroupMember(botAI, bot) != bot && !IsFirstMindControlPriest(bot, botAI))
++    {
++        char const* const aoeNames[] = {
++            "blizzard", "volley", "hurricane", "arcane explosion", "flamestrike", "rain of fire", "hellfire",
++            "divine storm", "fan of knives", "mind sear", "pestilence", "seed of corruption",
++            "seed of corruption on attacker"};
++        for (char const* name : aoeNames)
++        {
++            if (action->getName() == name)
++                return 0.0f;
++        }
++
++        char const* const cleaveNames[] = {
++            "cleave", "hammer of the righteous", "heart strike", "thunder clap", "blade flurry", "swipe (cat)",
++            "swipe (bear)", "sweeping strikes", "bladestorm", "killing spree", "immolation aura", "fire nova"};
++        for (char const* name : cleaveNames)
++        {
++            if (action->getName() == name)
++                return 0.0f;
++        }
++
++        auto hasFollower = [&](GuidVector const& guids)
++        {
++            for (ObjectGuid const guid : guids)
++            {
++                Unit* unit = botAI->GetUnit(guid);
++                if (unit && unit->IsAlive() &&
++                    (unit->GetEntry() == NPC_FAERLINA_FOLLOWER_10 || unit->GetEntry() == NPC_FAERLINA_FOLLOWER_25))
++                    return true;
++            }
++
++            return false;
++        };
++
++        GuidVector const nearby = AI_VALUE(GuidVector, "nearest hostile npcs");
++        GuidVector const attackers = AI_VALUE(GuidVector, "attackers");
++        if (hasFollower(nearby) || hasFollower(attackers))
++        {
++            if (dynamic_cast<DpsAoeAction*>(action) || dynamic_cast<CastHurricaneAction*>(action) ||
++                dynamic_cast<CastVolleyAction*>(action) || dynamic_cast<CastBlizzardAction*>(action) ||
++                dynamic_cast<CastStarfallAction*>(action) || dynamic_cast<FanOfKnivesAction*>(action) ||
++                dynamic_cast<CastWhirlwindAction*>(action) || dynamic_cast<CastMindSearAction*>(action) ||
++                dynamic_cast<CastArmyOfTheDeadAction*>(action) || dynamic_cast<CastLivingBombAction*>(action) ||
++                dynamic_cast<CastLivingBombOnAttackersAction*>(action) ||
++                dynamic_cast<CastChainLightningAction*>(action) || dynamic_cast<CastExplosiveTrapAction*>(action) ||
++                dynamic_cast<CastMultiShotAction*>(action))
++                return 0.0f;
++        }
++    }
++
++    if (NaxxFaerlinaTimers::FightStartedAtLeast(boss, 2000) && GetNaxxGroupMember(botAI, bot) == bot)
+     {
+-        if (dynamic_cast<FleeAction*>(action))
++        if (dynamic_cast<AttackAction*>(action) && action->getName() != "faerlina choose target")
++            return 0.0f;
++
++        if (dynamic_cast<CastSpellAction*>(action) && !dynamic_cast<CastHealingSpellAction*>(action))
++            return 0.0f;
++
++        Unit* target = action->GetTarget();
++        if (target && target->GetEntry() == NPC_FAERLINA_WORSHIPPER_25)
+             return 0.0f;
+     }
++
++    Unit* currentTarget = AI_VALUE(Unit*, "current target");
++    if (!currentTarget)
++        return 1.0f;
++
++    uint32 const entry = currentTarget->GetEntry();
++    if (dynamic_cast<AttackMyTargetAction*>(action) &&
++        (currentTarget == boss || entry == NPC_FAERLINA || entry == NPC_FAERLINA_WORSHIPPER_10 ||
++         entry == NPC_FAERLINA_WORSHIPPER_25 || entry == NPC_FAERLINA_FOLLOWER_25))
++        return 0.0f;
++
++    if (dynamic_cast<PetAttackAction*>(action) &&
++        (entry == NPC_FAERLINA_WORSHIPPER_10 || entry == NPC_FAERLINA_WORSHIPPER_25))
++        return 0.0f;
++
+     return 1.0f;
+ }
+ 
+diff --git a/src/Ai/Raid/Naxx/NaxxMultipliers.h b/src/Ai/Raid/Naxx/NaxxMultipliers.h
+index f29b94f..a166176 100644
+--- a/src/Ai/Raid/Naxx/NaxxMultipliers.h
++++ b/src/Ai/Raid/Naxx/NaxxMultipliers.h
+@@ -92,6 +92,24 @@ public:
+     float GetValue(Action* action) override;
+ };
+ 
++class MaexxnaGenericMultiplier : public Multiplier
++{
++public:
++    MaexxnaGenericMultiplier(PlayerbotAI* botAI) : Multiplier(botAI, "maexxna generic") {}
++
++public:
++    float GetValue(Action* action) override;
++};
++
++class FaerlinaGenericMultiplier : public Multiplier
++{
++public:
++    FaerlinaGenericMultiplier(PlayerbotAI* botAI) : Multiplier(botAI, "faerlina generic") {}
++
++public:
++    float GetValue(Action* action) override;
++};
++
+ class FourHorsemenGenericMultiplier : public Multiplier
+ {
+ public:
+diff --git a/src/Ai/Raid/Naxx/NaxxSpellIds.h b/src/Ai/Raid/Naxx/NaxxSpellIds.h
+index 6a4b61f..68445bc 100644
+--- a/src/Ai/Raid/Naxx/NaxxSpellIds.h
++++ b/src/Ai/Raid/Naxx/NaxxSpellIds.h
+@@ -104,6 +104,7 @@ namespace NaxxSpellIds
+     static constexpr uint32 LocustSwarm10 = 28785;
+     static constexpr uint32 LocustSwarm10Alt = 28786;
+     static constexpr uint32 LocustSwarm25 = 54021;  // 25-man Locust Swarm
++    static constexpr uint32 AnubCryptGuard = 16573;
+ /*
+     SPELL_IMPALE                    = 28783,
+     SPELL_LOCUST_SWARM              = 28785,
+@@ -123,6 +124,19 @@ namespace NaxxSpellIds
+ */
+     // Loatheb
+     static constexpr uint32 NecroticAura10 = 55593;
++
++    // Maexxna
++    static constexpr uint32 NecroticPoison10 = 28776;
++    static constexpr uint32 NecroticPoison25 = 54117;
++    static constexpr uint32 Bloodlust = 2825;
++    static constexpr uint32 Heroism = 32182;
++    static constexpr uint32 AbolishPoison = 2893;
++    static constexpr uint32 Cleanse = 4987;
++    static constexpr uint32 CleanseSpirit = 51886;
++    static constexpr uint32 MaexxnaSpiderling10 = 17055;
++    static constexpr uint32 MaexxnaSpiderling25 = 29279;
++    static constexpr uint32 WebWrap10 = 16486;
++    static constexpr uint32 WebWrap25 = 30183;
+ /*
+     SPELL_NECROTIC_AURA                         = 55593,
+     SPELL_SUMMON_SPORE                          = 29234,
+diff --git a/src/Ai/Raid/Naxx/NaxxStrategy.cpp b/src/Ai/Raid/Naxx/NaxxStrategy.cpp
+index 70d0947..6ca67fb 100644
+--- a/src/Ai/Raid/Naxx/NaxxStrategy.cpp
++++ b/src/Ai/Raid/Naxx/NaxxStrategy.cpp
+@@ -7,6 +7,11 @@
+ #include "NaxxStrategy.h"
+ #include "NaxxMultipliers.h"
+ 
++namespace
++{
++constexpr float ACTION_NAXX_DISPEL_NECROTIC_POISON = 100.0f;
++}
++
+ void RaidNaxxStrategy::InitTriggers(std::vector<TriggerNode*>& triggers)
+ {
+     // Grobbulus
+@@ -46,20 +51,35 @@ void RaidNaxxStrategy::InitTriggers(std::vector<TriggerNode*>& triggers)
+ 
+     // Anub'Rekhan
+     triggers.push_back(new TriggerNode("anub'rekhan",
+-        { NextAction("anub'rekhan position", ACTION_RAID + 1) }
++        { NextAction("anub'rekhan position", ACTION_RAID + 1),
++          NextAction("anub'rekhan choose target", ACTION_RAID + 3),
++          NextAction("anub'rekhan p1 formation", ACTION_RAID + 10),
++          NextAction("anub'rekhan heal main tank", ACTION_EMERGENCY + 12) }
+     ));
+ 
+      // Grand Widow Faerlina
+      triggers.push_back(new TriggerNode("faerlina",
+-        { NextAction("avoid aoe", ACTION_RAID + 1) }
++        { NextAction("avoid aoe", ACTION_RAID + 1),
++          NextAction("faerlina choose target", ACTION_RAID + 3),
++          NextAction("faerlina position", ACTION_RAID + 4),
++          NextAction("faerlina mind control", ACTION_EMERGENCY + 12),
++          NextAction("faerlina pet discipline", ACTION_RAID) }
+     ));
+ 
+     // Maexxna
++    triggers.push_back(
++        new TriggerNode("maexxna necrotic poison",
++        { NextAction("maexxna dispel necrotic poison", ACTION_NAXX_DISPEL_NECROTIC_POISON) })
++    );
++
+     triggers.push_back(
+         new TriggerNode("maexxna",
+         {
+             NextAction("rear flank", ACTION_RAID + 1),
+-            NextAction("avoid aoe", ACTION_RAID + 1)
++            NextAction("avoid aoe", ACTION_RAID + 1),
++            NextAction("maexxna bloodlust", ACTION_RAID + 10),
++            NextAction("maexxna choose target", ACTION_RAID + 3),
++            NextAction("maexxna position", ACTION_RAID + 4)
+         })
+     );
+ 
+@@ -155,6 +175,8 @@ void RaidNaxxStrategy::InitMultipliers(std::vector<Multiplier*>& multipliers)
+     multipliers.push_back(new InstructorRazuviousGenericMultiplier(botAI));
+     multipliers.push_back(new KelthuzadGenericMultiplier(botAI));
+     multipliers.push_back(new AnubrekhanGenericMultiplier(botAI));
++    multipliers.push_back(new FaerlinaGenericMultiplier(botAI));
++    multipliers.push_back(new MaexxnaGenericMultiplier(botAI));
+     multipliers.push_back(new FourHorsemenGenericMultiplier(botAI));
+     // multipliers.push_back(new GothikGenericMultiplier(botAI));
+     multipliers.push_back(new GluthGenericMultiplier(botAI));
+diff --git a/src/Ai/Raid/Naxx/NaxxTriggerContext.h b/src/Ai/Raid/Naxx/NaxxTriggerContext.h
+index 01fd06e..88de4f9 100644
+--- a/src/Ai/Raid/Naxx/NaxxTriggerContext.h
++++ b/src/Ai/Raid/Naxx/NaxxTriggerContext.h
+@@ -41,6 +41,7 @@ public:
+         creators["anub'rekhan"] = &RaidNaxxTriggerContext::anubrekhan;
+         creators["faerlina"] = &RaidNaxxTriggerContext::faerlina;
+         creators["maexxna"] = &RaidNaxxTriggerContext::maexxna;
++        creators["maexxna necrotic poison"] = &RaidNaxxTriggerContext::maexxna_necrotic_poison;
+         //creators["patchwerk tank"] = &RaidNaxxTriggerContext::patchwerk_tank;
+         //creators["patchwerk non-tank"] = &RaidNaxxTriggerContext::patchwerk_non_tank;
+         //creators["patchwerk ranged"] = &RaidNaxxTriggerContext::patchwerk_ranged;
+@@ -75,6 +76,7 @@ private:
+     static Trigger* anubrekhan(PlayerbotAI* botAI) { return new AnubrekhanTrigger(botAI); }
+     static Trigger* faerlina(PlayerbotAI* botAI) { return new FaerlinaTrigger(botAI); }
+     static Trigger* maexxna(PlayerbotAI* botAI) { return new MaexxnaTrigger(botAI); }
++    static Trigger* maexxna_necrotic_poison(PlayerbotAI* botAI) { return new MaexxnaNecroticPoisonTrigger(botAI); }
+     //static Trigger* patchwerk_tank(PlayerbotAI* botAI) { return new PatchwerkTankTrigger(botAI); }
+     //static Trigger* patchwerk_non_tank(PlayerbotAI* botAI) { return new PatchwerkNonTankTrigger(botAI); }
+     //static Trigger* patchwerk_ranged(PlayerbotAI* botAI) { return new PatchwerkRangedTrigger(botAI); }
+diff --git a/src/Ai/Raid/Naxx/NaxxTriggers.cpp b/src/Ai/Raid/Naxx/NaxxTriggers.cpp
+index 04083f3..6b282d7 100644
+--- a/src/Ai/Raid/Naxx/NaxxTriggers.cpp
++++ b/src/Ai/Raid/Naxx/NaxxTriggers.cpp
+@@ -174,16 +174,33 @@ bool AnubrekhanTrigger::IsActive() {
+     if (!boss)
+         return false;
+ 
+-    return true;
++    return boss->IsAlive();
+ }
+ 
+ bool FaerlinaTrigger::IsActive()
+ {
+     Unit* boss = AI_VALUE2(Unit*, "find target", "grand widow faerlina");
+-    if (!boss)
++    if (boss)
++        return boss->IsAlive();
++
++    if (!bot || !bot->IsAlive() || !bot->GetGroup())
+         return false;
+ 
+-    return true;
++    constexpr uint32 NPC_FAERLINA = 15953;
++    constexpr float FAERLINA_NEARBY_RANGE = 100.0f;
++    GuidVector const nearby = AI_VALUE(GuidVector, "nearest hostile npcs");
++    for (ObjectGuid const guid : nearby)
++    {
++        Unit* unit = botAI->GetUnit(guid);
++        if (!unit || !unit->IsAlive() || unit->GetEntry() != NPC_FAERLINA ||
++            unit->HasUnitState(UNIT_STATE_EVADE))
++            continue;
++
++        if (bot->GetDistance(unit) <= FAERLINA_NEARBY_RANGE)
++            return true;
++    }
++
++    return false;
+ }
+ 
+ bool MaexxnaTrigger::IsActive()
+@@ -192,7 +209,22 @@ bool MaexxnaTrigger::IsActive()
+     if (!boss)
+         return false;
+ 
+-    return !PlayerbotAI::IsTank(bot);
++    return boss->IsAlive();
++}
++
++bool MaexxnaNecroticPoisonTrigger::IsActive()
++{
++    Unit* boss = AI_VALUE2(Unit*, "find target", "maexxna");
++    if (!boss || !boss->IsAlive() || !bot)
++        return false;
++
++    Player* target = GetNaxxGroupMember(botAI, bot);
++    if (!target || !target->IsAlive())
++        return false;
++
++    return NaxxSpellIds::HasAnyAura(target,
++                                    {NaxxSpellIds::NecroticPoison10, NaxxSpellIds::NecroticPoison25}) ||
++           botAI->HasAuraToDispel(target, DISPEL_POISON);
+ }
+ 
+ //bool PatchwerkTankTrigger::IsActive()
+diff --git a/src/Ai/Raid/Naxx/NaxxTriggers.h b/src/Ai/Raid/Naxx/NaxxTriggers.h
+index 89391e3..e09d75f 100644
+--- a/src/Ai/Raid/Naxx/NaxxTriggers.h
++++ b/src/Ai/Raid/Naxx/NaxxTriggers.h
+@@ -135,6 +135,13 @@ public:
+     bool IsActive() override;
+ };
+ 
++class MaexxnaNecroticPoisonTrigger : public Trigger
++{
++public:
++    MaexxnaNecroticPoisonTrigger(PlayerbotAI* botAI) : Trigger(botAI, "maexxna necrotic poison") {}
++    bool IsActive() override;
++};
++
+ //class PatchwerkTankTrigger : public Trigger
+ //{
+ //public:

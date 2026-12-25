@@ -102,7 +102,7 @@ fun LogsScreen(modifier: Modifier, primaryFocus: FocusRequester) {
             }
         }
         Panel(modifier = Modifier.weight(1f), contentPadding = RowPanelPadding) {
-            SwitchRow("Follow new lines", null, follow) { follow = it }
+            SwitchRow("跟随新日志", null, follow) { follow = it }
             val shape = RoundedCornerShape(8.dp)
             // A focus stop of its own, so a controller can page through the text with up and
             // down; at either end those keys move focus on as usual. While following, the text
@@ -136,7 +136,7 @@ fun LogsScreen(modifier: Modifier, primaryFocus: FocusRequester) {
             ) {
                 SelectionContainer(Modifier.focusProperties { canFocus = false }) {
                     Text(
-                        text.ifEmpty { "(empty)" },
+                        text.ifEmpty { "（空）" },
                         fontFamily = FontFamily.Monospace,
                         fontSize = 11.sp,
                         lineHeight = 15.sp,
@@ -150,18 +150,18 @@ fun LogsScreen(modifier: Modifier, primaryFocus: FocusRequester) {
 
 /** Name and path under filesDir. */
 private val LOGS = listOf(
-    "World" to "azerothcore/logs/Server.log",
-    "Errors" to "azerothcore/logs/Errors.log",
-    "Playerbots" to "azerothcore/logs/Playerbots.log",
-    "Login" to "azerothcore/logs/Auth.log",
-    "Database" to "mariadb/mariadb.err",
+    "世界" to "azerothcore/logs/Server.log",
+    "错误" to "azerothcore/logs/Errors.log",
+    "机器人" to "azerothcore/logs/Playerbots.log",
+    "登录" to "azerothcore/logs/Auth.log",
+    "数据库" to "mariadb/mariadb.err",
 )
 
 /** How much of each log the tab shows; the tab bar's subtitle quotes it. */
 const val LOG_TAIL_BYTES = 24 * 1024
 
 private fun tail(file: File): String {
-    if (!file.isFile) return "(no log yet)"
+    if (!file.isFile) return "（暂无日志）"
     return RandomAccessFile(file, "r").use { raf ->
         val start = (raf.length() - LOG_TAIL_BYTES).coerceAtLeast(0)
         raf.seek(start)

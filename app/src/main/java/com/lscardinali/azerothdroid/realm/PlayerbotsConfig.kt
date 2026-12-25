@@ -107,6 +107,9 @@ data class PlayerbotsConfig(
         JOIN_LFG to flag(joinLfg),
         GUILD_COUNT to guilds.toString(),
         ADD_CLASS_ACCOUNTS to addClassAccounts.toString(),
+        // The local realm never logs in random world bots, but a real player must be able
+        // to build a dungeon party from the AddClass pool.
+        "Playerbots.AddClassCommand" to "1",
         MAX_ADDED_BOTS to maxAddedBots.toString(),
         ALT_BOT_AUTOLOGIN to flag(altBotAutologin),
         INVITE_PLAYERS to flag(invitePlayers),
@@ -254,14 +257,19 @@ data class PlayerbotsConfig(
  * Bots that do not fit the player's zone prefer the player's continent (patch 0003).
          */
         val MODEST = PlayerbotsConfig(
-            minRandomBots = 60,
-            maxRandomBots = 60,
+            // Dungeon-only default for the local phone realm: no random world bots.
+            // Use ".playerbots bot addclass <class>" to bring a tank/healer/DPS party
+            // into the group; three account pools give up to 30 class bots.
+            randomBotsEnabled = false,
+            minRandomBots = 0,
+            maxRandomBots = 0,
             botsPerInterval = 10,
             activeAlonePercent = 10,
-            joinBattlegrounds = true,
-            guilds = 5,
-            addClassAccounts = 1,
-            concentrateInPlayerZone = true,
+            joinBattlegrounds = false,
+            joinLfg = false,
+            guilds = 0,
+            addClassAccounts = 3,
+            concentrateInPlayerZone = false,
             disabledWithoutRealPlayer = true,
             // Around the player's level: about a third of bots in their bracket, a fifth in each
             // neighbouring one, the rest spread over 1-80 for higher-level encounters.

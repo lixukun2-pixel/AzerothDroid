@@ -59,7 +59,7 @@ class DataPack(private val context: Context) {
         }
         File(staging, VERSION_FILE).writeText(sqlIdentity)
         sourceDirectory.deleteRecursively()
-        check(staging.renameTo(sourceDirectory)) { "could not move SQL into place" }
+        check(staging.renameTo(sourceDirectory)) { "无法移动 SQL 文件" }
     }
 
     /**
@@ -81,7 +81,7 @@ class DataPack(private val context: Context) {
         if (!from.exists()) return
         to.parentFile?.mkdirs()
         to.deleteRecursively()
-        check(from.renameTo(to)) { "could not move SQL of $module" }
+        check(from.renameTo(to)) { "无法移动 $module 的 SQL 文件" }
     }
 
     /** Whether a realm start has already let [module]'s SQL into the world database. */
@@ -91,8 +91,8 @@ class DataPack(private val context: Context) {
 
     /** Throws with a user-facing message unless everything the servers need is present. */
     fun check() {
-        check(installedVersion(sourceDirectory) == sqlIdentity) { "SQL not unpacked yet" }
-        check(clientDataInstalled) { "Client data $clientDataVersion missing: run setup first" }
+        check(installedVersion(sourceDirectory) == sqlIdentity) { "SQL 尚未解压" }
+        check(clientDataInstalled) { "缺少客户端数据 $clientDataVersion：请先执行初始化" }
     }
 
     fun status(): JSONObject = JSONObject()

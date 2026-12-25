@@ -60,7 +60,7 @@ class ClientDataInstaller(private val dataPack: DataPack) {
         connection.connect()
         val code = connection.responseCode
         val resumed = code == HttpURLConnection.HTTP_PARTIAL
-        if (code != HttpURLConnection.HTTP_OK && !resumed) throw IOException("download failed: HTTP $code")
+        if (code != HttpURLConnection.HTTP_OK && !resumed) throw IOException("下载失败：HTTP $code")
         val offset = if (resumed) resumeFrom else 0L
         val total = offset + connection.contentLengthLong
         // Zip and extracted data exist together until the zip is deleted.
@@ -83,10 +83,10 @@ class ClientDataInstaller(private val dataPack: DataPack) {
                         lastReport = done
                     }
                 }
-                if (connection.contentLengthLong > 0 && done != total) throw IOException("download incomplete")
+                if (connection.contentLengthLong > 0 && done != total) throw IOException("下载未完成")
             }
         }
-        check(partial.renameTo(archive)) { "could not finish download" }
+        check(partial.renameTo(archive)) { "无法完成下载" }
     }
 
     private fun extract() {
@@ -110,11 +110,11 @@ class ClientDataInstaller(private val dataPack: DataPack) {
             }
         }
         val missing = REQUIRED_DIRS.filterNot { File(staging, it).isDirectory }
-        check(missing.isEmpty()) { "client data archive is missing $missing" }
+        check(missing.isEmpty()) { "客户端数据包缺少文件：$missing" }
         File(staging, DataPack.VERSION_FILE).writeText(dataPack.clientDataVersion)
 
         target.deleteRecursively()
-        check(staging.renameTo(target)) { "could not move client data into place" }
+        check(staging.renameTo(target)) { "无法移动客户端数据" }
         archive.delete()
         work.deleteRecursively()
     }
@@ -122,7 +122,7 @@ class ClientDataInstaller(private val dataPack: DataPack) {
     private fun ensureFreeSpace(bytes: Long) {
         val free = StatFs(work.path).availableBytes
         check(free > bytes + MARGIN) {
-            "Not enough storage: need ${(bytes + MARGIN) / MB} MB, ${free / MB} MB free"
+            "存储空间不足：需要 ${(bytes + MARGIN) / MB} MB，当前剩余 ${free / MB} MB"
         }
     }
 

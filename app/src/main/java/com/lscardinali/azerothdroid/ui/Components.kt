@@ -110,13 +110,13 @@ fun PanelInset(content: @Composable ColumnScope.() -> Unit) {
 
 /** How a component's state reads at a glance. */
 enum class Health(val color: Color, val label: String) {
-    Up(Fel, "Online"),
-    Busy(Gold, "Starting"),
-    Down(Faded, "Offline"),
-    Broken(Blood, "Failed"),
-    Stopping(Ember, "Stopping"),
+    Up(Fel, "运行中"),
+    Busy(Gold, "启动中"),
+    Down(Faded, "已停止"),
+    Broken(Blood, "失败"),
+    Stopping(Ember, "停止中"),
     /** World server frozen until someone logs in. */
-    Sleeping(Frost, "Sleeping"),
+    Sleeping(Frost, "休眠"),
     ;
 
     companion object {
@@ -271,7 +271,7 @@ fun ControllerTextField(
 /**
  * Draws a frost ring around the element while it or a child has focus. Material's own focus
  * state layer is too faint on slate to follow with a controller from arm's length, and frost
- * stands apart from gold, which already means "selected". [outset] moves the ring off the
+ * stands apart from gold, which already means "已选中". [outset] moves the ring off the
  * element's edge; use 0 where a parent clips (rows inside cards).
  */
 fun Modifier.focusRing(shape: Shape, outset: Dp = 3.dp): Modifier = this then FocusRingElement(shape, outset)

@@ -88,7 +88,7 @@ fun SettingsScreen(modifier: Modifier, primaryFocus: FocusRequester, realmRunnin
     Column(modifier.fillMaxSize()) {
         val current = draft
         if (current == null) {
-            Text("Loading", Modifier.padding(16.dp))
+            Text("加载中", Modifier.padding(16.dp))
             return@Column
         }
         val errors = current.errors()
@@ -99,17 +99,17 @@ fun SettingsScreen(modifier: Modifier, primaryFocus: FocusRequester, realmRunnin
                 .padding(horizontal = 16.dp, vertical = 8.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            Panel("Before you change things", readable = true) {
+            Panel("修改前提示", readable = true) {
                 Text(
                     if (realmRunning) {
-                        "The realm is running. Saved changes apply the next time it starts: stop and start it."
+                        "服务器正在运行。保存的改动会在下次启动时生效：请先停止再启动。"
                     } else {
-                        "Saved changes apply the next time the realm starts."
+                        "保存的改动会在下次启动服务器时生效。"
                     },
                 )
                 Text(
-                    "Memory-heavy options make bots or players spread over more of the world. This server " +
-                        "never unloads map terrain, so whatever they load stays in memory until the realm stops.",
+                    "高内存占用选项会让机器人或玩家分散到更多地区。本服务器" +
+                        "不会卸载已加载的地形，因此这些内容会一直占用内存直到服务器停止。",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -129,7 +129,7 @@ fun SettingsScreen(modifier: Modifier, primaryFocus: FocusRequester, realmRunnin
         }
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             errors.forEach { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
-            if (current != saved) Text("Unsaved changes", style = MaterialTheme.typography.bodySmall)
+            if (current != saved) Text("有未保存的改动", style = MaterialTheme.typography.bodySmall)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Button(
                     onClick = { scope.launch { store.save(current) } },
@@ -137,12 +137,12 @@ fun SettingsScreen(modifier: Modifier, primaryFocus: FocusRequester, realmRunnin
                     modifier = Modifier
                         .weight(1f)
                         .focusRing(ButtonDefaults.shape),
-                ) { Text("Save") }
+                ) { Text("保存") }
                 OutlinedButton(modifier = Modifier.weight(1f).focusRing(ButtonDefaults.shape), onClick = {
                     draft = RealmSettings.DEFAULT
                     unparsed.clear()
                     generation++
-                }) { Text("Reset to defaults") }
+                }) { Text("恢复默认") }
             }
         }
     }
@@ -151,16 +151,16 @@ fun SettingsScreen(modifier: Modifier, primaryFocus: FocusRequester, realmRunnin
 /** The notices the app's licences ask an interactive program to show. */
 @Composable
 private fun AboutCard() {
-    Panel("About", readable = true) {
+    Panel("关于", readable = true) {
         Text(
-            "AzerothDroid is free software with no warranty, under the GNU GPL, version 2 or later. It includes " +
-                "AzerothCore, mod-playerbots, MariaDB and other software under their own licences, some of it " +
-                "AGPL-3.0. Licence texts are in the app's assets/licenses folder.",
+            "AzerothDroid 是自由软件，不提供任何担保，采用 GNU GPL 第 2 版或更高版本许可。它包含 " +
+                "AzerothCore、mod-playerbots、MariaDB 及其他按其各自许可证发布的软件，其中部分采用 " +
+                "AGPL-3.0。许可证文本位于应用的 assets/licenses 文件夹。",
             style = MaterialTheme.typography.bodySmall,
         )
-        Text("Source code: https://github.com/lscardinali/AzerothDroid", style = MaterialTheme.typography.bodySmall)
+        Text("源代码：https://github.com/lscardinali/AzerothDroid", style = MaterialTheme.typography.bodySmall)
         Text(
-            "Unofficial. Not affiliated with or endorsed by Blizzard Entertainment.",
+            "非官方项目，与暴雪娱乐无关，也未获得其认可。",
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
@@ -169,47 +169,47 @@ private fun AboutCard() {
 
 @Composable
 private fun BotsCard(bots: PlayerbotsConfig, unparsed: SnapshotStateMap<String, Boolean>, onChange: (PlayerbotsConfig) -> Unit) {
-    SettingsCard("Bots") {
-        Toggle("Random bots", "Bots that live in the world on their own", bots.randomBotsEnabled) {
+    SettingsCard("机器人") {
+        Toggle("野外随机机器人", "会自行在世界上活动的随机机器人", bots.randomBotsEnabled) {
             onChange(bots.copy(randomBotsEnabled = it))
         }
         IntSetting(
-            "Minimum random bots", bots.minRandomBots, PlayerbotsConfig.BOT_COUNT_RANGE, "bots", unparsed,
+            "随机机器人数量下限", bots.minRandomBots, PlayerbotsConfig.BOT_COUNT_RANGE, "个", unparsed,
             memoryHeavy = true,
         ) { onChange(bots.copy(minRandomBots = it)) }
         IntSetting(
-            "Maximum random bots", bots.maxRandomBots, PlayerbotsConfig.BOT_COUNT_RANGE, "bots", unparsed,
-            note = "Equal to the minimum keeps the population steady", memoryHeavy = true,
+            "随机机器人数量上限", bots.maxRandomBots, PlayerbotsConfig.BOT_COUNT_RANGE, "个", unparsed,
+            note = "与下限相同可保持数量稳定", memoryHeavy = true,
         ) { onChange(bots.copy(maxRandomBots = it)) }
         IntSetting(
-            "Random bot accounts", bots.accountCount, PlayerbotsConfig.ACCOUNT_COUNT_RANGE, "accounts", unparsed,
-            note = "10 characters each; 0 = as many as the bot count needs",
+            "随机机器人账号数", bots.accountCount, PlayerbotsConfig.ACCOUNT_COUNT_RANGE, "个账号", unparsed,
+            note = "每个账号 10 个角色；0 = 按机器人数量自动计算",
         ) { onChange(bots.copy(accountCount = it)) }
         IntSetting(
-            "Bots processed per cycle", bots.botsPerInterval, PlayerbotsConfig.BOTS_PER_INTERVAL_RANGE, "bots", unparsed,
-            note = "Logins and updates per cycle; small batches avoid lag spikes",
+            "每周期处理的机器人数", bots.botsPerInterval, PlayerbotsConfig.BOTS_PER_INTERVAL_RANGE, "个", unparsed,
+            note = "每周期登录和更新的机器人数量；小批量可避免卡顿",
         ) { onChange(bots.copy(botsPerInterval = it)) }
         IntSetting(
-            "Activity when alone", bots.activeAlonePercent, PlayerbotsConfig.PERCENT_RANGE, "%", unparsed,
-            note = "Share of bots simulated with no real player nearby; CPU-heavy",
+            "无人时的活动比例", bots.activeAlonePercent, PlayerbotsConfig.PERCENT_RANGE, "%", unparsed,
+            note = "附近没有真人时仍模拟的机器人比例；较吃 CPU",
         ) { onChange(bots.copy(activeAlonePercent = it)) }
-        IntSetting("Lowest bot level", bots.minLevel, WorldConfig.LEVEL_RANGE, "level", unparsed) {
+        IntSetting("机器人最低等级", bots.minLevel, WorldConfig.LEVEL_RANGE, "级", unparsed) {
             onChange(bots.copy(minLevel = it))
         }
-        IntSetting("Highest bot level", bots.maxLevel, WorldConfig.LEVEL_RANGE, "level", unparsed) {
+        IntSetting("机器人最高等级", bots.maxLevel, WorldConfig.LEVEL_RANGE, "级", unparsed) {
             onChange(bots.copy(maxLevel = it))
         }
-        Toggle("Match bot levels to players", "Caps bot levels at the highest online player", bots.syncLevelWithPlayers, memoryHeavy = true) {
+        Toggle("让机器人等级跟随玩家", "以在线玩家最高等级为上限", bots.syncLevelWithPlayers, memoryHeavy = true) {
             onChange(bots.copy(syncLevelWithPlayers = it))
         }
-        Toggle("Gather bots in player zones", "Bots teleport to zones that hold a player", bots.concentrateInPlayerZone, memoryHeavy = true) {
+        Toggle("让机器人聚集到玩家区域", "机器人传送到有玩家的区域", bots.concentrateInPlayerZone, memoryHeavy = true) {
             onChange(bots.copy(concentrateInPlayerZone = it))
         }
-        Toggle("Only with a player online", "Bots log in after a real player does and leave after they log out", bots.disabledWithoutRealPlayer, memoryHeavy = true) {
+        Toggle("仅在有玩家在线时", "真人玩家上线后机器人才登录，下线后离开", bots.disabledWithoutRealPlayer, memoryHeavy = true) {
             onChange(bots.copy(disabledWithoutRealPlayer = it))
         }
         PanelInset {
-            Column { Label("Maps bots travel to", "At least one", memoryHeavy = true) }
+            Column { Label("机器人可前往的地图", "至少选择一个", memoryHeavy = true) }
             @OptIn(ExperimentalLayoutApi::class)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 PlayerbotsConfig.MAPS.forEach { (id, name) ->
@@ -222,88 +222,88 @@ private fun BotsCard(bots: PlayerbotsConfig, unparsed: SnapshotStateMap<String, 
                 }
             }
         }
-        Toggle("Join battlegrounds", null, bots.joinBattlegrounds) { onChange(bots.copy(joinBattlegrounds = it)) }
-        Toggle("Join Dungeon Finder", null, bots.joinLfg) { onChange(bots.copy(joinLfg = it)) }
+        Toggle("参加战场", null, bots.joinBattlegrounds) { onChange(bots.copy(joinBattlegrounds = it)) }
+        Toggle("加入随机副本队列", null, bots.joinLfg) { onChange(bots.copy(joinLfg = it)) }
         IntSetting(
-            "Bot guilds", bots.guilds, PlayerbotsConfig.GUILD_COUNT_RANGE, "guilds", unparsed,
-            note = "Created on first start; each takes 10 random bots",
+            "机器人公会数", bots.guilds, PlayerbotsConfig.GUILD_COUNT_RANGE, "个", unparsed,
+            note = "首次启动时创建；每个公会占用 10 个随机机器人",
         ) { onChange(bots.copy(guilds = it)) }
         IntSetting(
-            "Addclass accounts", bots.addClassAccounts, PlayerbotsConfig.ADD_CLASS_ACCOUNTS_RANGE, "accounts", unparsed,
-            note = "Bots for the .playerbots bot addclass command, 10 per account; 0 disables it",
+            "AddClass 账号池", bots.addClassAccounts, PlayerbotsConfig.ADD_CLASS_ACCOUNTS_RANGE, "个账号", unparsed,
+            note = "供 .playerbots bot addclass 命令使用的账号，每个账号 10 个角色；0 表示关闭",
         ) { onChange(bots.copy(addClassAccounts = it)) }
-        IntSetting("Bots per player", bots.maxAddedBots, PlayerbotsConfig.MAX_ADDED_BOTS_RANGE, "bots", unparsed, note = "Party and raid bots one player controls") {
+        IntSetting("每名玩家可控制的机器人数", bots.maxAddedBots, PlayerbotsConfig.MAX_ADDED_BOTS_RANGE, "个", unparsed, note = "一名玩家可控制的队伍/团队机器人数量") {
             onChange(bots.copy(maxAddedBots = it))
         }
-        Toggle("Log in my other characters as bots", null, bots.altBotAutologin) { onChange(bots.copy(altBotAutologin = it)) }
-        Toggle("Random bots invite players", "To groups, raids and guilds", bots.invitePlayers) { onChange(bots.copy(invitePlayers = it)) }
-        Toggle("Summon bots on joining a group", null, bots.summonWhenGroup) { onChange(bots.copy(summonWhenGroup = it)) }
+        Toggle("把我的其他角色作为机器人登录", null, bots.altBotAutologin) { onChange(bots.copy(altBotAutologin = it)) }
+        Toggle("随机机器人邀请玩家", "加入队伍、团队和公会", bots.invitePlayers) { onChange(bots.copy(invitePlayers = it)) }
+        Toggle("机器人加入队伍时自动召唤", null, bots.summonWhenGroup) { onChange(bots.copy(summonWhenGroup = it)) }
     }
 }
 
 /** Where bots are and how levels spread around the player: what makes the world feel lived in. */
 @Composable
 private fun BotWorldCard(bots: PlayerbotsConfig, unparsed: SnapshotStateMap<String, Boolean>, onChange: (PlayerbotsConfig) -> Unit) {
-    SettingsCard("Bots around you") {
+    SettingsCard("身边的机器人") {
         Toggle(
-            "Follow players' levels", "Bot levels lean toward the brackets real players are in",
+            "跟随玩家等级", "机器人等级向真人玩家所在等级段倾斜",
             bots.dynamicLevelDistribution,
         ) { onChange(bots.copy(dynamicLevelDistribution = it)) }
         FloatSetting(
-            "Pull toward your level", bots.levelDistributionWeight, PlayerbotsConfig.WEIGHT_RANGE, unparsed,
-            note = "1 is mild; 10-15 puts about a third of bots at your level",
+            "向你的等级靠拢的权重", bots.levelDistributionWeight, PlayerbotsConfig.WEIGHT_RANGE, unparsed,
+            note = "1 为轻微；10-15 会让约三分之一的机器人处于你的等级",
         ) { onChange(bots.copy(levelDistributionWeight = it)) }
         FloatSetting(
-            "Spread to nearby levels", bots.levelNeighborShare, PlayerbotsConfig.SHARE_RANGE, unparsed,
-            note = "Share of that pull the levels just above and below also get; 0.5 = half",
+            "向相邻等级扩散", bots.levelNeighborShare, PlayerbotsConfig.SHARE_RANGE, unparsed,
+            note = "相邻等级也获得该倾斜的比例；0.5 = 一半",
         ) { onChange(bots.copy(levelNeighborShare = it)) }
         Toggle(
-            "Both factions follow all players", "Your level shapes enemy bots' levels too, for PvP",
+            "双方阵营都跟随所有玩家等级", "你的等级也会影响敌方机器人等级，便于 PvP",
             bots.levelSyncFactions,
         ) { onChange(bots.copy(levelSyncFactions = it)) }
         Toggle(
-            "Close to your exact level", "5-level brackets instead of 10, so bots are within a few levels of you",
+            "贴近你的实际等级", "使用 5 级分段而非 10 级，让机器人更接近你的等级",
             bots.narrowLevelBrackets,
         ) { onChange(bots.copy(narrowLevelBrackets = it)) }
         Toggle(
-            "Low-level bots of every race", "Starter bots of all your faction's races come to your zone, not only its own",
+            "所有种族的低级机器人", "让本阵营所有种族的低级机器人来到你的区域，而不只是本地种族",
             bots.anyStartingArea,
         ) { onChange(bots.copy(anyStartingArea = it)) }
         IntSetting(
-            "Shortest time between teleports", bots.teleportMinSeconds / 60, minutes(PlayerbotsConfig.TELEPORT_RANGE),
-            "minutes", unparsed, note = "Shorter lets bots follow you between zones", memoryHeavy = true,
+            "传送间隔下限", bots.teleportMinSeconds / 60, minutes(PlayerbotsConfig.TELEPORT_RANGE),
+            "分钟", unparsed, note = "更短可让机器人跟随你跨区域", memoryHeavy = true,
         ) { onChange(bots.copy(teleportMinSeconds = it * 60)) }
         IntSetting(
-            "Longest time between teleports", bots.teleportMaxSeconds / 60, minutes(PlayerbotsConfig.TELEPORT_RANGE),
-            "minutes", unparsed, memoryHeavy = true,
+            "传送间隔上限", bots.teleportMaxSeconds / 60, minutes(PlayerbotsConfig.TELEPORT_RANGE),
+            "分钟", unparsed, memoryHeavy = true,
         ) { onChange(bots.copy(teleportMaxSeconds = it * 60)) }
         IntSetting(
-            "Teleports to a capital city", (bots.cityChance * 100).roundToInt(), PlayerbotsConfig.PERCENT_RANGE, "%",
-            unparsed, note = "Bots of level 10+ that go to a banker instead of a questing zone",
+            "传送到主城的比例", (bots.cityChance * 100).roundToInt(), PlayerbotsConfig.PERCENT_RANGE, "%",
+            unparsed, note = "10 级以上机器人前往银行家的比例，而非任务区域",
         ) { onChange(bots.copy(cityChance = it / 100f)) }
         IntSetting(
-            "Shortest time a bot stays online", bots.inWorldMinSeconds / 60, minutes(PlayerbotsConfig.TELEPORT_RANGE),
-            "minutes", unparsed, note = "Then it logs out and another bot logs in near you",
+            "机器人在线时间下限", bots.inWorldMinSeconds / 60, minutes(PlayerbotsConfig.TELEPORT_RANGE),
+            "分钟", unparsed, note = "到期后下线，并由另一名机器人接替上线",
         ) { onChange(bots.copy(inWorldMinSeconds = it * 60)) }
         IntSetting(
-            "Longest time a bot stays online", bots.inWorldMaxSeconds / 60, minutes(PlayerbotsConfig.TELEPORT_RANGE),
-            "minutes", unparsed,
+            "机器人在线时间上限", bots.inWorldMaxSeconds / 60, minutes(PlayerbotsConfig.TELEPORT_RANGE),
+            "分钟", unparsed,
         ) { onChange(bots.copy(inWorldMaxSeconds = it * 60)) }
         Toggle(
-            "Rotate bots online and offline", "A pool larger than the online count takes turns: new faces, same memory",
+            "轮换机器人上下线", "用更大的账号池轮流上线：换面孔，内存不变",
             bots.periodicOnlineOffline,
         ) { onChange(bots.copy(periodicOnlineOffline = it)) }
         FloatSetting(
-            "Pool size", bots.onlineOfflineRatio, PlayerbotsConfig.RATIO_RANGE, unparsed,
-            note = "Times the online count; more characters to create on first start",
+            "账号池倍数", bots.onlineOfflineRatio, PlayerbotsConfig.RATIO_RANGE, unparsed,
+            note = "在线数量的倍数；首次启动需创建更多角色",
         ) { onChange(bots.copy(onlineOfflineRatio = it)) }
         IntSetting(
-            "Start pausing far bots at", bots.smartScaleFloorMs, PlayerbotsConfig.UPDATE_MS_RANGE, "ms update time",
-            unparsed, note = "Adaptive load: idle bots far from you pause as the server slows down",
+            "开始暂停远处机器人的延迟", bots.smartScaleFloorMs, PlayerbotsConfig.UPDATE_MS_RANGE, "毫秒更新耗时",
+            unparsed, note = "自适应负载：服务器变慢时暂停远处的空闲机器人",
         ) { onChange(bots.copy(smartScaleFloorMs = it)) }
         IntSetting(
-            "Pause all far bots at", bots.smartScaleCeilingMs, PlayerbotsConfig.UPDATE_MS_RANGE, "ms update time",
-            unparsed, note = "Bots near you always stay active",
+            "暂停全部远处机器人的延迟", bots.smartScaleCeilingMs, PlayerbotsConfig.UPDATE_MS_RANGE, "毫秒更新耗时",
+            unparsed, note = "你附近的机器人始终保持活动",
         ) { onChange(bots.copy(smartScaleCeilingMs = it)) }
     }
 }
@@ -312,62 +312,62 @@ private fun minutes(seconds: IntRange) = (seconds.first / 60)..(seconds.last / 6
 
 @Composable
 private fun RatesCard(world: WorldConfig, unparsed: SnapshotStateMap<String, Boolean>, onChange: (WorldConfig) -> Unit) {
-    SettingsCard("Rates") {
-        RateSetting("Kill XP", world.xpKill, unparsed) { onChange(world.copy(xpKill = it)) }
-        RateSetting("Quest XP", world.xpQuest, unparsed) { onChange(world.copy(xpQuest = it)) }
-        RateSetting("Exploration XP", world.xpExplore, unparsed) { onChange(world.copy(xpExplore = it)) }
-        RateSetting("Rested XP gain", world.restXp, unparsed) { onChange(world.copy(restXp = it)) }
-        RateSetting("Item drops", world.itemDrop, unparsed, note = "All qualities") { onChange(world.copy(itemDrop = it)) }
-        RateSetting("Money drops", world.moneyDrop, unparsed) { onChange(world.copy(moneyDrop = it)) }
-        RateSetting("Honor", world.honor, unparsed) { onChange(world.copy(honor = it)) }
-        RateSetting("Reputation", world.reputation, unparsed) { onChange(world.copy(reputation = it)) }
+    SettingsCard("倍率") {
+        RateSetting("击杀经验", world.xpKill, unparsed) { onChange(world.copy(xpKill = it)) }
+        RateSetting("任务经验", world.xpQuest, unparsed) { onChange(world.copy(xpQuest = it)) }
+        RateSetting("探索经验", world.xpExplore, unparsed) { onChange(world.copy(xpExplore = it)) }
+        RateSetting("休息经验倍率", world.restXp, unparsed) { onChange(world.copy(restXp = it)) }
+        RateSetting("物品掉落倍率", world.itemDrop, unparsed, note = "所有品质") { onChange(world.copy(itemDrop = it)) }
+        RateSetting("金币掉落倍率", world.moneyDrop, unparsed) { onChange(world.copy(moneyDrop = it)) }
+        RateSetting("荣誉倍率", world.honor, unparsed) { onChange(world.copy(honor = it)) }
+        RateSetting("声望倍率", world.reputation, unparsed) { onChange(world.copy(reputation = it)) }
         IntSetting(
-            "Skill points per skill-up", world.skillGain, WorldConfig.SKILL_GAIN_RANGE, "points", unparsed,
-            note = "Professions, weapons and defense",
+            "每次技能提升点数", world.skillGain, WorldConfig.SKILL_GAIN_RANGE, "点", unparsed,
+            note = "专业技能、武器和防御技能",
         ) { onChange(world.copy(skillGain = it)) }
     }
 }
 
 @Composable
 private fun WorldCard(world: WorldConfig, unparsed: SnapshotStateMap<String, Boolean>, onChange: (WorldConfig) -> Unit) {
-    SettingsCard("World") {
+    SettingsCard("世界") {
         IntSetting(
-            "Max player level", world.maxPlayerLevel, WorldConfig.LEVEL_RANGE, "level", unparsed,
-            note = "80 is the WotLK cap; higher needs custom client data",
+            "玩家最高等级", world.maxPlayerLevel, WorldConfig.LEVEL_RANGE, "级", unparsed,
+            note = "80 为巫妖王之怒上限；更高需要自定义客户端数据",
         ) { onChange(world.copy(maxPlayerLevel = it)) }
-        IntSetting("Starting level", world.startPlayerLevel, 1..world.maxPlayerLevel, "level", unparsed) {
+        IntSetting("初始等级", world.startPlayerLevel, 1..world.maxPlayerLevel, "级", unparsed) {
             onChange(world.copy(startPlayerLevel = it))
         }
-        IntSetting("Death knight starting level", world.startHeroicPlayerLevel, 1..world.maxPlayerLevel, "level", unparsed) {
+        IntSetting("死亡骑士初始等级", world.startHeroicPlayerLevel, 1..world.maxPlayerLevel, "级", unparsed) {
             onChange(world.copy(startHeroicPlayerLevel = it))
         }
-        IntSetting("Starting money", world.startGold, WorldConfig.START_GOLD_RANGE, "gold", unparsed) {
+        IntSetting("初始金币", world.startGold, WorldConfig.START_GOLD_RANGE, "金币", unparsed) {
             onChange(world.copy(startGold = it))
         }
-        Toggle("All flight paths", "New characters know every flight path of both factions", world.allFlightPaths) {
+        Toggle("解锁全部飞行点", "新角色知道双方阵营的所有飞行点", world.allFlightPaths) {
             onChange(world.copy(allFlightPaths = it))
         }
         Choice(
-            "Instant flights", world.instantFlightPaths,
-            listOf(0 to "Off", 1 to "On", 2 to "Player's choice"),
+            "瞬间飞行", world.instantFlightPaths,
+            listOf(0 to "关闭", 1 to "开启", 2 to "玩家自选"),
         ) { onChange(world.copy(instantFlightPaths = it)) }
-        Toggle("Ignore dungeon level requirements", null, world.instanceIgnoreLevel) { onChange(world.copy(instanceIgnoreLevel = it)) }
-        Toggle("Enter raids without a raid group", null, world.instanceIgnoreRaid) { onChange(world.copy(instanceIgnoreRaid = it)) }
-        IntSetting("Daily instance reset", world.instanceResetHour, 0..23, "hour of day", unparsed) {
+        Toggle("忽略副本等级要求", null, world.instanceIgnoreLevel) { onChange(world.copy(instanceIgnoreLevel = it)) }
+        Toggle("无需团队即可进入团队副本", null, world.instanceIgnoreRaid) { onChange(world.copy(instanceIgnoreRaid = it)) }
+        IntSetting("每日副本重置时间", world.instanceResetHour, 0..23, "时", unparsed) {
             onChange(world.copy(instanceResetHour = it))
         }
         Choice(
-            "Wintergrasp", world.wintergrasp,
-            listOf(1 to "On", 0 to "Battle off", 2 to "Fully off"),
-            note = "Battle off still runs the zone; fully off saves the most",
+            "冬拥湖", world.wintergrasp,
+            listOf(1 to "开启", 0 to "仅关闭战斗", 2 to "完全关闭"),
+            note = "仅关闭战斗仍会运行该区域；完全关闭最省资源",
             memoryHeavy = true,
         ) { onChange(world.copy(wintergrasp = it)) }
         IntSetting(
-            "View distance outdoors", world.visibilityContinents, WorldConfig.VISIBILITY_RANGE, "yards", unparsed,
+            "室外视距", world.visibilityContinents, WorldConfig.VISIBILITY_RANGE, "码", unparsed,
             memoryHeavy = true,
         ) { onChange(world.copy(visibilityContinents = it)) }
         IntSetting(
-            "View distance in dungeons", world.visibilityInstances, WorldConfig.VISIBILITY_RANGE, "yards", unparsed,
+            "副本内视距", world.visibilityInstances, WorldConfig.VISIBILITY_RANGE, "码", unparsed,
             memoryHeavy = true,
         ) { onChange(world.copy(visibilityInstances = it)) }
     }
@@ -375,30 +375,30 @@ private fun WorldCard(world: WorldConfig, unparsed: SnapshotStateMap<String, Boo
 
 @Composable
 private fun AutoBalanceCard(config: AutoBalanceConfig, unparsed: SnapshotStateMap<String, Boolean>, onChange: (AutoBalanceConfig) -> Unit) {
-    SettingsCard("Dungeon scaling") {
-        Toggle("Scale dungeons and raids", "mod-autobalance: creatures match the number of players inside", config.enabled) {
+    SettingsCard("副本缩放") {
+        Toggle("缩放副本和团队副本", "mod-autobalance：怪物强度按副本内玩家人数调整", config.enabled) {
             onChange(config.copy(enabled = it))
         }
         if (!config.enabled) return@SettingsCard
         IntSetting(
-            "Minimum players in dungeons", config.minPlayers, AutoBalanceConfig.PLAYERS_RANGE, "players", unparsed,
-            note = "Dungeons never get easier than this many players",
+            "副本最低人数", config.minPlayers, AutoBalanceConfig.PLAYERS_RANGE, "人", unparsed,
+            note = "副本难度不会低于这个人数",
         ) { onChange(config.copy(minPlayers = it)) }
         IntSetting(
-            "Minimum players in raids", config.minPlayersRaid, AutoBalanceConfig.PLAYERS_RANGE, "players", unparsed,
+            "团队副本最低人数", config.minPlayersRaid, AutoBalanceConfig.PLAYERS_RANGE, "人", unparsed,
         ) { onChange(config.copy(minPlayersRaid = it)) }
         IntSetting(
-            "Extra difficulty", config.difficultyOffset, AutoBalanceConfig.OFFSET_RANGE, "players", unparsed,
-            note = "Scales as if this many more players were inside",
+            "额外难度", config.difficultyOffset, AutoBalanceConfig.OFFSET_RANGE, "人", unparsed,
+            note = "按额外增加这么多玩家来缩放",
         ) { onChange(config.copy(difficultyOffset = it)) }
         FloatSetting(
-            "Creature strength", config.statModifier, AutoBalanceConfig.STAT_RANGE, unparsed,
-            note = "1 = what the module calculates",
+            "怪物强度", config.statModifier, AutoBalanceConfig.STAT_RANGE, unparsed,
+            note = "1 = 按模块自动计算",
         ) { onChange(config.copy(statModifier = it)) }
-        Toggle("Scale creature levels", "Creatures match the highest-level player inside", config.levelScaling) {
+        Toggle("缩放怪物等级", "怪物等级与副本内最高等级玩家一致", config.levelScaling) {
             onChange(config.copy(levelScaling = it))
         }
-        Toggle("Announce scaling changes", "A message when players enter or leave", config.announcePlayerChanges) {
+        Toggle("公告缩放变化", "玩家进出时发送消息", config.announcePlayerChanges) {
             onChange(config.copy(announcePlayerChanges = it))
         }
     }
@@ -411,9 +411,9 @@ private fun ProgressionCard(
     unparsed: SnapshotStateMap<String, Boolean>,
     onChange: (IndividualProgressionConfig) -> Unit,
 ) {
-    SettingsCard("Individual progression") {
+    SettingsCard("个人进度") {
         Text(
-            "mod-individual-progression: each character moves through Vanilla, TBC and WotLK content in order.",
+            "mod-individual-progression：每个角色按经典、燃烧的远征、巫妖王之怒顺序推进内容。",
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
@@ -421,52 +421,52 @@ private fun ProgressionCard(
             OutlinedButton(
                 onClick = { onChange(config.copy(enabled = false)) },
                 modifier = Modifier.fillMaxWidth().focusRing(ButtonDefaults.shape),
-            ) { Text("Turn off") }
+            ) { Text("关闭") }
         } else {
             Button(
                 onClick = { onChange(config.copy(enabled = true)) },
                 modifier = Modifier.fillMaxWidth().focusRing(ButtonDefaults.shape),
-            ) { Text("Enable") }
+            ) { Text("启用") }
         }
         Text(
             if (installed) {
-                "Already installed on this realm, which cannot be reverted to its previous state. Turning it " +
-                    "off only stops its rules. The only way back is to uninstall the app, which also deletes " +
-                    "your characters and the client data."
+                "已经安装在本服务器上，无法恢复到之前的状态。将它" +
+                    "关闭只会停止规则。唯一恢复方法是卸载应用，但这也会删除" +
+                    "你的角色和客户端数据。"
             } else {
-                "This cannot be undone. Once saved, the next realm start installs it by rewriting the world " +
-                    "database, and the realm cannot be reverted to its previous state. Turning it off later " +
-                    "only stops its rules. The only way back is to uninstall the app, which also deletes your " +
-                    "characters and the client data."
+                "此操作无法撤销。保存后，下次启动服务器时会重写世界数据库来安装它，" +
+                    "并且服务器无法恢复到之前的状态。之后关闭" +
+                    "只会停止规则。唯一恢复方法是卸载应用，但这也会删除你的" +
+                    "角色和客户端数据。"
             },
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.error,
         )
         if (!config.enabled) return@SettingsCard
         IntSetting(
-            "Highest stage", config.progressionLimit, IndividualProgressionConfig.LIMIT_RANGE, "stage", unparsed,
-            note = "0 = no limit, 7 = stop at Vanilla, 13 = stop at TBC",
+            "最高阶段", config.progressionLimit, IndividualProgressionConfig.LIMIT_RANGE, "阶段", unparsed,
+            note = "0 = 无限制，7 = 停在经典，13 = 停在燃烧的远征",
         ) { onChange(config.copy(progressionLimit = it)) }
         IntSetting(
-            "Starting stage", config.startingProgression, IndividualProgressionConfig.STAGE_RANGE, "stage", unparsed,
-            note = "0 = Vanilla, 8 = TBC, 13 = WotLK",
+            "起始阶段", config.startingProgression, IndividualProgressionConfig.STAGE_RANGE, "阶段", unparsed,
+            note = "0 = 经典，8 = 燃烧的远征，13 = 巫妖王之怒",
         ) { onChange(config.copy(startingProgression = it)) }
         FloatSetting(
-            "Player power in Vanilla", config.vanillaPower, IndividualProgressionConfig.POWER_RANGE, unparsed,
-            note = "1 = no change; the module suggests 0.5-0.6",
+            "经典阶段玩家强度", config.vanillaPower, IndividualProgressionConfig.POWER_RANGE, unparsed,
+            note = "1 = 不修改；模块建议 0.5-0.6",
         ) { onChange(config.copy(vanillaPower = it)) }
         FloatSetting(
-            "Player power in TBC", config.tbcPower, IndividualProgressionConfig.POWER_RANGE, unparsed,
-            note = "1 = no change",
+            "燃烧的远征阶段玩家强度", config.tbcPower, IndividualProgressionConfig.POWER_RANGE, unparsed,
+            note = "1 = 不修改",
         ) { onChange(config.copy(tbcPower = it)) }
-        Toggle("Adjust bots only", "In dungeons and raids, the power settings affect bots and not players", config.botOnlyAdjustments) {
+        Toggle("只调整机器人", "在副本和团队副本中，强度设置只影响机器人，不影响玩家", config.botOnlyAdjustments) {
             onChange(config.copy(botOnlyAdjustments = it))
         }
-        Toggle("Group only with the same stage", null, config.enforceGroupRules) { onChange(config.copy(enforceGroupRules = it)) }
-        Toggle("Turn off Random Dungeon Finder", null, config.disableRandomDungeonFinder) {
+        Toggle("仅与相同阶段的玩家组队", null, config.enforceGroupRules) { onChange(config.copy(enforceGroupRules = it)) }
+        Toggle("关闭随机副本查找器", null, config.disableRandomDungeonFinder) {
             onChange(config.copy(disableRandomDungeonFinder = it))
         }
-        Toggle("Hide quest markers", "On objects and creatures, as in Vanilla", config.hideQuestMarkers) {
+        Toggle("隐藏任务标记", "在物体和怪物上隐藏，类似经典旧世", config.hideQuestMarkers) {
             onChange(config.copy(hideQuestMarkers = it))
         }
     }
@@ -499,7 +499,7 @@ private fun RateSetting(
 ) {
     val range = WorldConfig.RATE_RANGE
     NumberSetting(
-        label, rate(value), "x${rate(range.start)}-x${rate(range.endInclusive)}, 1 = normal",
+        label, rate(value), "x${rate(range.start)}-x${rate(range.endInclusive)}，1 = 正常",
         KeyboardType.Decimal, unparsed, note, memoryHeavy = false,
         parse = { text -> text.trim().replace(',', '.').toFloatOrNull()?.takeIf { it in range } },
         onChange = onChange,
@@ -554,7 +554,7 @@ private fun <T> NumberSetting(
         keyboardOptions = KeyboardOptions(keyboardType = keyboard),
         supportingText = {
             Column {
-                Text(if (invalid) "Must be $rangeText" else rangeText)
+                Text(if (invalid) "必须为 $rangeText" else rangeText)
                 note?.let { Text(it) }
                 if (memoryHeavy) MemoryHeavy()
             }
@@ -606,7 +606,7 @@ private fun Label(label: String, note: String?, memoryHeavy: Boolean) {
 
 @Composable
 private fun MemoryHeavy() {
-    Text("Memory-heavy", color = MaterialTheme.colorScheme.tertiary, style = MaterialTheme.typography.labelMedium)
+    Text("高内存占用", color = MaterialTheme.colorScheme.tertiary, style = MaterialTheme.typography.labelMedium)
 }
 
 /** Cards of [SwitchRow]s and fields; fields, labels and chips pad themselves to line up. */

@@ -63,19 +63,19 @@ fun AccountsScreen(modifier: Modifier, primaryFocus: FocusRequester, databaseRun
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         if (!databaseRunning) {
-            Panel { Text("Start the realm to see and create accounts.", style = MaterialTheme.typography.bodyMedium) }
+            Panel { Text("启动服务器后即可查看和创建账号。", style = MaterialTheme.typography.bodyMedium) }
             return@Column
         }
-        Panel("On this realm", contentPadding = PaddingValues(top = 16.dp, bottom = 8.dp), readable = true) {
+        Panel("当前服务器账号", contentPadding = PaddingValues(top = 16.dp, bottom = 8.dp), readable = true) {
             val accounts = existing
             when {
                 accounts == null -> Text(
-                    "Loading…",
+                    "加载中…",
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(16.dp),
                 )
                 accounts.isEmpty() -> Text(
-                    "No accounts yet: create one below.",
+                    "还没有账号，请在下方创建。",
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(16.dp),
                 )
@@ -88,34 +88,34 @@ fun AccountsScreen(modifier: Modifier, primaryFocus: FocusRequester, databaseRun
                 }
             }
         }
-        Panel("New account", contentPadding = RowPanelPadding) {
+        Panel("新建账号", contentPadding = RowPanelPadding) {
             PanelInset {
                 ControllerTextField(
-                    name, { name = it.filter(Char::isLetterOrDigit).take(16) }, "Name",
-                    supportingText = { Text("Up to 16 letters or digits") },
+                    name, { name = it.filter(Char::isLetterOrDigit).take(16) }, "账号名",
+                    supportingText = { Text("最多 16 位字母或数字") },
                     keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Characters),
                     modifier = Modifier.focusRequester(primaryFocus),
                 )
                 ControllerTextField(
-                    password, { password = it.take(16) }, "Password",
-                    supportingText = { Text("Up to 16 characters; the client ignores case") },
+                    password, { password = it.take(16) }, "密码",
+                    supportingText = { Text("最多 16 位字符；客户端不区分大小写") },
                     visualTransformation = PasswordVisualTransformation(),
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
                 )
             }
-            SwitchRow("Game master", "GM commands such as .gm on or .playerbots", gm) { gm = it }
+            SwitchRow("GM 权限", "允许使用 .gm on、.playerbots 等 GM 命令", gm) { gm = it }
             PanelInset {
                 Button(
                     onClick = {
                         scope.launch {
                             message = withContext(Dispatchers.IO) {
                                 runCatching {
-                                    val accounts = checkNotNull(RealmService.accounts()) { "Database not running" }
+                                    val accounts = checkNotNull(RealmService.accounts()) { "数据库未运行" }
                                     accounts.create(name, password, gm)
-                                    true to "Created ${name.uppercase()}"
+                                    true to "已创建 ${name.uppercase()}"
                                 }.getOrElse {
                                     val text = it.message ?: it.toString()
-                                    false to if ("Duplicate entry" in text) "${name.uppercase()} already exists" else text
+                                    false to if ("Duplicate entry" in text) "${name.uppercase()} 已存在" else text
                                 }
                             }
                             if (message?.first == true) {
@@ -131,7 +131,7 @@ fun AccountsScreen(modifier: Modifier, primaryFocus: FocusRequester, databaseRun
                     modifier = Modifier
                         .fillMaxWidth()
                         .focusRing(ButtonDefaults.shape),
-                ) { Text("Create account") }
+                ) { Text("创建账号") }
                 message?.let { (ok, text) ->
                     Text(text, color = if (ok) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.error)
                 }

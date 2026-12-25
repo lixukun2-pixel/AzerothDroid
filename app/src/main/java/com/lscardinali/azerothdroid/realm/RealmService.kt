@@ -169,13 +169,13 @@ class RealmService : Service() {
     }
 
     /**
-     * The realm list tells clients where the world server is. Use the current LAN address
-     * so both a client on this device and one elsewhere on the network can connect
-     * (worldserver binds 0.0.0.0); fall back to loopback when offline.
+     * The realm list tells clients where the world server is. This fork is for a client on
+     * the same phone, so always publish loopback: it works with WiFi off and avoids a LAN
+     * address that a second app on the same device may not be able to reach when roaming.
+     * (worldserver/authserver still bind 0.0.0.0, so a LAN client can be enabled later.)
      */
     private fun publishRealmAddress() {
-        val addresses = SystemStats.lanAddresses()
-        val ip = (addresses.firstOrNull { it.first == "wlan0" } ?: addresses.firstOrNull())?.second ?: "127.0.0.1"
+        val ip = "127.0.0.1"
         runCatching {
             database.execute(
                 "UPDATE acore_auth.realmlist SET address = '$ip', localAddress = '$ip', " +
@@ -279,11 +279,11 @@ class RealmService : Service() {
         )
         return NotificationCompat.Builder(this, CHANNEL_ID)
             .setSmallIcon(android.R.drawable.stat_sys_upload)
-            .setContentTitle("AzerothDroid realm running")
-            .setContentText("Login on port ${AuthServer.PORT}, world on port ${WorldServer.PORT}")
+            .setContentTitle("AzerothDroid 本地服运行中")
+            .setContentText("登录端口 ${AuthServer.PORT}，世界端口 ${WorldServer.PORT}")
             .setOngoing(true)
             .setContentIntent(openApp)
-            .addAction(0, "Stop", stop)
+            .addAction(0, "停止", stop)
             .build()
     }
 

@@ -133,11 +133,11 @@ class MainActivity : ComponentActivity() {
 
 /** Four tabs; few enough that a navigation library would only add weight. */
 private enum class Tab(val label: String, val icon: ImageVector, val subtitle: String) {
-    Realm("Realm", Icons.Filled.Home, "A Wrath of the Lich King realm with playerbots, on this phone"),
-    Accounts("Accounts", Icons.Filled.Person, "Log in to the realm with these from any 3.3.5a client"),
-    Settings("Settings", Icons.Filled.Settings, "Server rates and playerbots; applied when the realm next starts"),
+    Realm("服务器", Icons.Filled.Home, "本机运行的巫妖王之怒服务器，带玩家机器人"),
+    Accounts("账号", Icons.Filled.Person, "使用这些账号从任意 3.3.5a 客户端登录"),
+    Settings("设置", Icons.Filled.Settings, "服务器倍率与机器人设置，下次启动服务器时生效"),
     @Suppress("DEPRECATION")
-    Logs("Logs", Icons.Filled.List, "The last ${LOG_TAIL_BYTES / 1024} KB of each server's log"),
+    Logs("日志", Icons.Filled.List, "查看每个服务进程最近的 ${LOG_TAIL_BYTES / 1024} KB 日志"),
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -181,7 +181,7 @@ private fun App(tabSteps: Flow<Int>, onStart: () -> Unit, onStop: () -> Unit, on
                 title = {
                     Column {
                         if (tab == Tab.Realm) {
-                            Text("AzerothDroid", fontFamily = FontFamily.Serif, fontWeight = FontWeight.Bold)
+                            Text("AzerothDroid 本地服", fontFamily = FontFamily.Serif, fontWeight = FontWeight.Bold)
                         } else {
                             Text(tab.label)
                         }

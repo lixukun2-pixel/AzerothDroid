@@ -74,10 +74,10 @@ class SetupService : Service() {
     private fun updateNotification(progress: ClientDataInstaller.Progress) {
         val (text, percent) = when (progress) {
             is ClientDataInstaller.Progress.Downloading ->
-                "Downloading client data: ${progress.bytes / MB} / ${progress.total / MB} MB" to
+                "正在下载客户端数据：${progress.bytes / MB} / ${progress.total / MB} MB" to
                     (progress.bytes * 100 / progress.total.coerceAtLeast(1)).toInt()
             is ClientDataInstaller.Progress.Extracting ->
-                "Extracting client data: ${progress.files} / ${progress.total} files" to
+                "正在解压客户端数据：${progress.files} / ${progress.total} 个文件" to
                     (progress.files * 100 / progress.total.coerceAtLeast(1))
             else -> return
         }
@@ -93,7 +93,7 @@ class SetupService : Service() {
         )
         return NotificationCompat.Builder(this, CHANNEL_ID)
             .setSmallIcon(android.R.drawable.stat_sys_download)
-            .setContentTitle("AzerothDroid setup")
+            .setContentTitle("AzerothDroid 初始化")
             .setContentText(text)
             .setProgress(100, percent ?: 0, percent == null)
             .setOngoing(true)

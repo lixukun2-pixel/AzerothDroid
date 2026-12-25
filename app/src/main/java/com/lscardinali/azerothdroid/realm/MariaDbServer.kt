@@ -73,7 +73,7 @@ class MariaDbServer(context: Context, private val native: NativeRuntime) {
         if (state != State.RUNNING) return false
         val pid = NativeRuntime.readPid(pidFile)
         if (pid != null && NativeRuntime.isRunning(pid, MARIADBD)) return false
-        error = "Exited unexpectedly"
+        error = "意外退出"
         state = State.FAILED
         return true
     }
@@ -189,7 +189,7 @@ class MariaDbServer(context: Context, private val native: NativeRuntime) {
         val deadline = System.currentTimeMillis() + 120_000
         while (System.currentTimeMillis() < deadline) {
             val proc = checkNotNull(process)
-            check(proc.isAlive) { "mariadbd exited (code ${proc.exitValue()}), see mariadb.err" }
+            check(proc.isAlive) { "MariaDB 已退出（代码 ${proc.exitValue()}），请查看 mariadb.err" }
             if (socket.exists() && sql("SELECT 1").first == 0) return
             Thread.sleep(500)
         }

@@ -87,7 +87,7 @@ class WorldServer(context: Context, private val native: NativeRuntime, private v
         if (state != State.RUNNING && state != State.PAUSED) return false
         val pid = NativeRuntime.readPid(pidFile)
         if (pid != null && NativeRuntime.isRunning(pid, EXECUTABLE)) return false
-        error = "Exited unexpectedly"
+        error = "意外退出"
         state = State.FAILED
         return true
     }
@@ -142,8 +142,11 @@ class WorldServer(context: Context, private val native: NativeRuntime, private v
         native.copyAssets(assets + "playerbots.conf.dist", botsDist)
         val autoBalanceDist = File(etcDir, "modules/AutoBalance.conf.dist")
         val progressionDist = File(etcDir, "modules/individualProgression.conf.dist")
+        val dungeonClearDist = File(etcDir, "modules/mod_dungeon_clear.conf.dist")
         native.copyAssets(assets + "AutoBalance.conf.dist", autoBalanceDist)
         native.copyAssets(assets + "individualProgression.conf.dist", progressionDist)
+        native.copyAssets(assets + "mod_dungeon_clear.conf.dist", dungeonClearDist)
+        native.copyAssets(assets + "lua_scripts", File(root, "lua_scripts"))
 
         // Infrastructure last: these are the app's, whatever the settings say.
         val moduleNeeds = if (settings.progression.enabled) mapOf("EnablePlayerSettings" to "1") else emptyMap()
@@ -175,10 +178,14 @@ class WorldServer(context: Context, private val native: NativeRuntime, private v
             "PlayerSaveInterval" to "120000",
         )
         val additions = mapOf(
-            // Patch 0008: English clients only, skip a few hundred MB of translations.
-            "Locales.Load" to "0",
+            // The client runs as zhCN and authserver records that locale on the account.
+            // Load the stock DB's zhCN locale tables so quests and NPC names are Chinese.
+            "Locales.Load" to "1",
             // Patch 0011: patrols far from every player would load grid after grid.
             "Creatures.WaypointUpdatesWithoutPlayers" to "0",
+            // Super Hearthstone and BuffNPC are Eluna-compatible Lua scripts from yuexia335.
+            "ALE.Enabled" to "1",
+            "ALE.ScriptPath" to File(root, "lua_scripts").path,
         )
         configFile.writeText(AuthServer.applyOverrides(worldDist.readText(), world, additions))
 
@@ -188,6 +195,9 @@ class WorldServer(context: Context, private val native: NativeRuntime, private v
         File(etcDir, "modules/individualProgression.conf").writeText(
             AuthServer.applyOverrides(progressionDist.readText(), settings.progression.overrides()),
         )
+        // The module ships defaults only; keep its defaults (DungeonClear.Enable = 1) and
+        // make the file explicit so a missing template fails loudly during setup.
+        File(etcDir, "modules/mod_dungeon_clear.conf").writeText(dungeonClearDist.readText())
 
         val botOverrides = settings.bots.overrides() +
             ("PlayerbotsDatabaseInfo" to "127.0.0.1;${MariaDbServer.PORT};acore;acore;acore_playerbots")
@@ -204,14 +214,14 @@ class WorldServer(context: Context, private val native: NativeRuntime, private v
         val deadline = System.currentTimeMillis() + TimeUnit.MINUTES.toMillis(90)
         while (System.currentTimeMillis() < deadline) {
             val proc = checkNotNull(process)
-            check(proc.isAlive) { "worldserver exited (code ${proc.exitValue()}), see Server.log" }
+            check(proc.isAlive) { "世界服务器已退出（代码 ${proc.exitValue()}），请查看 Server.log" }
             val open = runCatching {
                 Socket().use { it.connect(InetSocketAddress("127.0.0.1", PORT), 500) }
             }.isSuccess
             if (open) return
             Thread.sleep(1_000)
         }
-        error("worldserver not listening after 90 min")
+        error("世界服务器在 90 分钟内未开始监听")
     }
 
     private fun terminate() {

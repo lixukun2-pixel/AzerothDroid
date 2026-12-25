@@ -22,9 +22,9 @@ class Accounts(private val database: MariaDbServer) {
     private fun write(name: String, password: String, gm: Boolean, replace: Boolean): Int {
         val username = name.uppercase()
         val pass = password.uppercase()
-        require(NAME.matches(username)) { "Name: 1-16 letters or digits" }
+        require(NAME.matches(username)) { "账号名：1-16 位字母或数字" }
         require(pass.length in 1..16 && pass.all { it.code in 0x21..0x7e }) {
-            "Password: 1-16 characters, no spaces"
+            "密码：1-16 位字符，不能有空格"
         }
         val salt = ByteArray(32).also { SecureRandom().nextBytes(it) }
         val verifier = verifier(username, pass, salt)

@@ -5,6 +5,7 @@ plugins {
 
 android {
     namespace = "com.lscardinali.azerothdroid"
+    // AndroidX Compose/core in this 2026 dependency set requires compileSdk 37.
     compileSdk = 37
 
     defaultConfig {

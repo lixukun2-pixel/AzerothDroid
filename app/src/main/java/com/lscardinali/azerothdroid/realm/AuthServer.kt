@@ -76,7 +76,7 @@ class AuthServer(context: Context, private val native: NativeRuntime, private va
         if (state != State.RUNNING) return false
         val pid = NativeRuntime.readPid(pidFile)
         if (pid != null && NativeRuntime.isRunning(pid, EXECUTABLE)) return false
-        error = "Exited unexpectedly"
+        error = "意外退出"
         state = State.FAILED
         return true
     }
@@ -134,14 +134,14 @@ class AuthServer(context: Context, private val native: NativeRuntime, private va
         val deadline = System.currentTimeMillis() + 300_000
         while (System.currentTimeMillis() < deadline) {
             val proc = checkNotNull(process)
-            check(proc.isAlive) { "authserver exited (code ${proc.exitValue()}), see authserver.out" }
+            check(proc.isAlive) { "登录服务器已退出（代码 ${proc.exitValue()}），请查看 authserver.out" }
             val open = runCatching {
                 Socket().use { it.connect(InetSocketAddress("127.0.0.1", PORT), 500) }
             }.isSuccess
             if (open) return
             Thread.sleep(500)
         }
-        error("authserver not listening after 300 s")
+        error("登录服务器在 300 秒内未开始监听")
     }
 
     private fun terminate() {

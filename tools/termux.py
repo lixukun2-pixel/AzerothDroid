@@ -39,7 +39,10 @@ JNI = OUT / "jniLibs" / "arm64-v8a"
 ASSETS = OUT / "assets"
 LOCKFILE = ROOT / "tools" / "termux.lock.json"
 
-REPO = "https://packages.termux.dev/apt/termux-main/"
+OFFICIAL_REPO = "https://packages.termux.dev/apt/termux-main/"
+REPO = os.environ.get("TERMUX_MIRROR", OFFICIAL_REPO)
+if not REPO.endswith("/"):
+    REPO += "/"
 INDEX_URL = REPO + "dists/stable/main/binary-aarch64/Packages.gz"
 PREFIX = "data/data/com.termux/files/usr"
 
@@ -65,9 +68,22 @@ def sha256(path: Path) -> str:
 def download(url: str, target: Path) -> None:
     target.parent.mkdir(parents=True, exist_ok=True)
     tmp = target.with_suffix(target.suffix + ".part")
-    with urlopen(Request(url, headers={"User-Agent": "azerothdroid"}), timeout=120) as src, tmp.open("wb") as dst:
-        shutil.copyfileobj(src, dst)
-    tmp.replace(target)
+    urls = [url]
+    if REPO != OFFICIAL_REPO and url.startswith(REPO):
+        # Mirrors can lag the lockfile (or drop old package versions); fall back to
+        # the canonical Termux repository before failing the build.
+        urls.append(OFFICIAL_REPO + url[len(REPO):])
+    last_error: Exception | None = None
+    for candidate in urls:
+        try:
+            with urlopen(Request(candidate, headers={"User-Agent": "azerothdroid"}), timeout=120) as src, tmp.open("wb") as dst:
+                shutil.copyfileobj(src, dst)
+            tmp.replace(target)
+            return
+        except Exception as error:
+            last_error = error
+            print(f"Could not download {candidate}: {error}", flush=True)
+    raise last_error if last_error else RuntimeError(f"could not download {url}")
 
 
 # ---------------------------------------------------------------------------
@@ -179,10 +195,14 @@ def sysroot(lock: dict) -> Path:
 def _find_readelf() -> Path:
     sdk = Path(os.environ.get("ANDROID_HOME", Path.home() / "Library/Android/sdk"))
     for base in [sdk / "ndk", Path("/opt/android-sdk/ndk")]:
-        found = sorted(base.glob("*/toolchains/llvm/prebuilt/*/bin/llvm-readelf"))
+        found = sorted(
+            p for pattern in ("*/toolchains/llvm/prebuilt/*/bin/llvm-readelf",
+                              "*/toolchains/llvm/prebuilt/*/bin/llvm-readelf.exe")
+            for p in base.glob(pattern)
+        )
         if found:
             return found[-1]
-    found = shutil.which("llvm-readelf")
+    found = shutil.which("llvm-readelf") or shutil.which("llvm-readelf.exe")
     if found:
         return Path(found)
     sys.exit("llvm-readelf not found (install the Android NDK)")

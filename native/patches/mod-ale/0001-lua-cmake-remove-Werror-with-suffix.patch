@@ -1,0 +1,15 @@
+diff --git a/src/lualib/lua/CMakeLists.txt b/src/lualib/lua/CMakeLists.txt
+index 3f36675..07db6ec 100644
+--- a/src/lualib/lua/CMakeLists.txt
++++ b/src/lualib/lua/CMakeLists.txt
+@@ -58,8 +58,8 @@ FetchContent_MakeAvailable(${LUA_VERSION})
+ string(REGEX REPLACE "( |^)/W[0-9]( |$)" "\\1/W2\\2" CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS}")
+ string(REGEX REPLACE "( |^)/W[0-9]( |$)" "\\1/W2\\2" CMAKE_C_FLAGS "${CMAKE_C_FLAGS}")
+ # Remove -Werror from flags for Lua compilation
+-string(REGEX REPLACE "-Werror" "" CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS}")
+-string(REGEX REPLACE "-Werror" "" CMAKE_C_FLAGS "${CMAKE_C_FLAGS}")
++string(REGEX REPLACE "-Werror(=[^ ]+)?" "" CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS}")
++string(REGEX REPLACE "-Werror(=[^ ]+)?" "" CMAKE_C_FLAGS "${CMAKE_C_FLAGS}")
+ # Also remove any warning-as-error flags
+ string(REGEX REPLACE "-Wno-error=[^ ]*" "" CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS}")
+ string(REGEX REPLACE "-Wno-error=[^ ]*" "" CMAKE_C_FLAGS "${CMAKE_C_FLAGS}")
