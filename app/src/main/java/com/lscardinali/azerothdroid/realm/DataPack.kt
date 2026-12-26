@@ -32,6 +32,31 @@ class DataPack(private val context: Context) {
     val clientDataVersion: String get() = manifest.getJSONObject("clientData").getString("version")
     val clientDataUrl: String get() = manifest.getJSONObject("clientData").getString("url")
 
+    private val setupPrefs by lazy {
+        context.getSharedPreferences(SETUP_PREFS, Context.MODE_PRIVATE)
+    }
+
+    /** User-provided mirror/direct URL for the current [clientDataVersion], or null to use [clientDataUrl]. */
+    fun customClientDataUrl(): String? {
+        if (setupPrefs.getString(PREF_CUSTOM_URL_VERSION, null) != clientDataVersion) return null
+        return setupPrefs.getString(PREF_CUSTOM_URL, null)?.trim()?.takeIf { it.isNotEmpty() }
+    }
+
+    fun setCustomClientDataUrl(url: String?) {
+        val cleaned = url?.trim()?.takeIf { it.isNotEmpty() && it != clientDataUrl }
+        setupPrefs.edit().apply {
+            if (cleaned == null) {
+                remove(PREF_CUSTOM_URL)
+                remove(PREF_CUSTOM_URL_VERSION)
+            } else {
+                putString(PREF_CUSTOM_URL, cleaned)
+                putString(PREF_CUSTOM_URL_VERSION, clientDataVersion)
+            }
+        }.apply()
+    }
+
+    fun effectiveClientDataUrl(): String = customClientDataUrl() ?: clientDataUrl
+
     val clientDataInstalled: Boolean
         get() = installedVersion(clientData) == clientDataVersion
 
@@ -102,6 +127,9 @@ class DataPack(private val context: Context) {
 
     companion object {
         const val VERSION_FILE = ".version"
+        private const val SETUP_PREFS = "azerothdroid_setup"
+        private const val PREF_CUSTOM_URL = "custom_client_data_url"
+        private const val PREF_CUSTOM_URL_VERSION = "custom_client_data_url_version"
 
         fun installedVersion(dir: File): String? =
             File(dir, VERSION_FILE).takeIf { it.isFile }?.readText()?.trim()
