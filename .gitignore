@@ -23,4 +23,5 @@ __pycache__/
 
 # Signing keys
 *.keystore
+*.keystore.pass
 *.jks

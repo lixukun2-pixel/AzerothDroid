@@ -177,10 +177,17 @@ def configure(usr: Path, lock_termux: dict) -> None:
     mariadb_version = lock_termux["packages"]["mariadb"]["version"].split(":")[-1]
     boost_version = lock_termux["packages"]["boost"]["version"].split(":")[-1]
     libdir = usr / "lib"
+    ccache_args: list[str] = []
+    if ccache := shutil.which("ccache"):
+        ccache_args = [
+            f"-DCMAKE_C_COMPILER_LAUNCHER={ccache}",
+            f"-DCMAKE_CXX_COMPILER_LAUNCHER={ccache}",
+        ]
     run(
         host_tool(cmake_bin / "cmake"), "-S", SOURCE, "-B", BUILD, "-G", "Ninja",
         f"-DCMAKE_MAKE_PROGRAM={host_tool(cmake_bin / 'ninja')}",
         f"-DCMAKE_TOOLCHAIN_FILE={ndk / 'build/cmake/android.toolchain.cmake'}",
+        *ccache_args,
         "-DANDROID_ABI=arm64-v8a",
         f"-DANDROID_PLATFORM={ANDROID_PLATFORM}",
         "-DANDROID_STL=c++_shared",

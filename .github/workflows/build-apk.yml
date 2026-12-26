@@ -1,11 +1,23 @@
 # Cross-compiles the servers and builds the optimized release APK, kept as an artifact for 30 days.
-# A version tag also publishes it with its source as a GitHub release, which Obtainium can follow.
-# A tag with a hyphen, like v0.2.0-beta, makes a prerelease.
-# Runs on demand and for tags, not on every push: a full native build takes about an hour.
+# Two-tier incremental caching keeps rebuilds fast:
+#   1. native/out cache: Kotlin/UI-only changes skip NDK/C++ completely (~2-3 min).
+#   2. ccache compiler cache: C++ patch or module changes recompile only touched files (~5-10 min).
+# A version tag also publishes the APK with its GPL/AGPL source bundle as a GitHub release.
 name: Build APK
 
 on:
   workflow_dispatch:
+    inputs:
+      collect_sources:
+        description: "同时打包上传 GPL/AGPL 源码归档（~500MB，平时测试出包无需开启）"
+        required: false
+        default: false
+        type: boolean
+      clean_native_cache:
+        description: "强制忽略 native/out 缓存重新打包原生产物（仍会利用 ccache 加速编译）"
+        required: false
+        default: false
+        type: boolean
   push:
     tags:
       - "v*"
@@ -13,12 +25,37 @@ on:
 permissions:
   contents: write
 
+concurrency:
+  group: build-apk-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   build:
     runs-on: ubuntu-latest
     # GitHub stops hosted jobs at 6 hours; end first so the logs say why.
     timeout-minutes: 350
+    env:
+      CCACHE_DIR: /home/runner/.cache/ccache
+      CCACHE_MAXSIZE: "4G"
+      CCACHE_COMPRESS: "1"
+      CCACHE_NOHASHDIR: "1"
+      CCACHE_PCH_EXTSUM: "1"
+      CCACHE_SLOPPINESS: "pch_defines,time_macros,include_file_mtime,include_file_ctime,file_macro"
+
     steps:
+      - name: Resolve build flags
+        id: flags
+        shell: bash
+        run: |
+          NEED_SOURCES="false"
+          if [ "${GITHUB_REF_TYPE:-}" = "tag" ] || [ "${{ inputs.collect_sources }}" = "true" ]; then
+            NEED_SOURCES="true"
+          fi
+          CLEAN_NATIVE="${{ inputs.clean_native_cache || 'false' }}"
+          echo "need_sources=$NEED_SOURCES" >> "$GITHUB_OUTPUT"
+          echo "clean_native=$CLEAN_NATIVE" >> "$GITHUB_OUTPUT"
+          echo "==> need_sources=$NEED_SOURCES clean_native=$CLEAN_NATIVE"
+
       # Actions are pinned to commits, as a tag can be moved; Dependabot keeps them current.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -32,40 +69,85 @@ jobs:
 
       - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
 
-      # The scripts use the newest NDK and CMake in the SDK, so leave only the pinned ones.
+      # Tier 1 cache: exact native/out output keyed by all native inputs.
+      # Skipped on tag/source builds (which need the native/src checkout for collect_sources.py)
+      # or when clean_native_cache is explicitly requested.
+      - name: Cache staged native outputs (native/out)
+        id: native-out-cache
+        if: ${{ steps.flags.outputs.need_sources != 'true' && steps.flags.outputs.clean_native != 'true' }}
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: native/out
+          key: native-out-v1-${{ hashFiles('tools/azerothcore.lock.json', 'tools/termux.lock.json', 'native/patches/**', 'tools/build_azerothcore.py', 'tools/stage_mariadb.py', 'tools/stage_python.py', 'tools/stage_licenses.py', 'tools/termux.py', 'tools/lua_scripts/**', 'tools/sql_updates/**', 'tools/llm_chatter_pylibs/**') }}
+
+      # Install only the SDK components needed for this run (skip 1GB+ NDK/CMake on native cache hit).
       - name: Install Android toolchain
         run: |
-          rm -rf "$ANDROID_HOME/ndk" "$ANDROID_HOME/cmake"
           sdkmanager="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
           yes | "$sdkmanager" --licenses > /dev/null || true
-          "$sdkmanager" "ndk;30.0.16248370" "cmake;4.1.2" "platforms;android-37.0" "build-tools;36.0.0"
+          if [ "${{ steps.native-out-cache.outputs.cache-hit }}" = "true" ]; then
+            "$sdkmanager" "platforms;android-37.0" "build-tools;36.0.0"
+          else
+            rm -rf "$ANDROID_HOME/ndk" "$ANDROID_HOME/cmake"
+            "$sdkmanager" "ndk;30.0.16248370" "cmake;4.1.2" "platforms;android-37.0" "build-tools;36.0.0"
+          fi
 
       # Termux's repository can drop old package versions; keep the pinned ones.
-      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      - name: Cache Termux packages
+        if: ${{ steps.native-out-cache.outputs.cache-hit != 'true' }}
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: native/.cache
           key: termux-${{ hashFiles('tools/termux.lock.json') }}
 
+      # Tier 2 cache: C++ ccache so C++ patches or single-module bumps compile incrementally.
+      - name: Install ccache
+        if: ${{ steps.native-out-cache.outputs.cache-hit != 'true' }}
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq ccache
+          ccache --version
+
+      - name: Cache ccache (incremental C++ builds)
+        if: ${{ steps.native-out-cache.outputs.cache-hit != 'true' }}
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: /home/runner/.cache/ccache
+          save-always: true
+          key: ccache-ac-v1-${{ hashFiles('tools/azerothcore.lock.json', 'tools/termux.lock.json', 'native/patches/**') }}
+          restore-keys: |
+            ccache-ac-v1-${{ hashFiles('tools/termux.lock.json') }}-
+            ccache-ac-v1-
+
       - name: Stage MariaDB
+        if: ${{ steps.native-out-cache.outputs.cache-hit != 'true' }}
         run: python3 tools/stage_mariadb.py
 
       - name: Stage Python
+        if: ${{ steps.native-out-cache.outputs.cache-hit != 'true' }}
         run: python3 tools/stage_python.py
 
       # Four jobs, not ninja's default six: the larger files need several GB of RAM each.
-      - name: Build AzerothCore and mod-playerbots
-        run: python3 tools/build_azerothcore.py --jobs 4
+      - name: Build AzerothCore and modules
+        if: ${{ steps.native-out-cache.outputs.cache-hit != 'true' }}
+        env:
+          CCACHE_BASEDIR: ${{ github.workspace }}
+        run: |
+          ccache --zero-stats
+          python3 tools/build_azerothcore.py --jobs 4
+          ccache --show-stats
 
-      # One key for every build, so an update installs over the last one and keeps the realm's data.
+      # One persistent key for every build, so every update installs over the last one
+      # and keeps MariaDB characters, settings and client-data intact.
       - name: Restore signing key
         env:
           KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
         run: |
           if [ -z "$KEYSTORE_BASE64" ]; then
-            echo "::warning::No signing key (a fork?): this APK won't install over official builds."
+            echo "::warning::No signing key configured: this APK will use a runner-local debug key and won't overwrite-install cleanly."
             exit 0
           fi
-          echo "$KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/azerothdroid.keystore"
+          printf '%s' "$KEYSTORE_BASE64" | tr -d '[:space:]' | base64 --decode > "$RUNNER_TEMP/azerothdroid.keystore"
           echo "AZEROTHDROID_KEYSTORE=$RUNNER_TEMP/azerothdroid.keystore" >> "$GITHUB_ENV"
 
       - name: Set version from the tag
@@ -86,8 +168,9 @@ jobs:
           ./gradlew --stop || true
           rm -f "$RUNNER_TEMP/azerothdroid.keystore"
 
-      # GPL-2.0 requires the matching source wherever the APK is offered; see "Publish the release".
+      # GPL-2.0 requires the matching source wherever the APK is offered publicly; enabled on tags or on demand.
       - name: Collect source
+        if: ${{ steps.flags.outputs.need_sources == 'true' }}
         env:
           GITHUB_TOKEN: ${{ github.token }}
         run: python3 tools/collect_sources.py
@@ -101,6 +184,7 @@ jobs:
           compression-level: 0
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ steps.flags.outputs.need_sources == 'true' }}
         with:
           name: AzerothDroid-source-${{ github.ref_name }}-${{ github.sha }}
           path: native/.build/source-bundle/
