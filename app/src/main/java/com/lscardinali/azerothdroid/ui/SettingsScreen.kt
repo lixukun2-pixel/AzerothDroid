@@ -298,7 +298,18 @@ private fun LlmChatterCard(config: LlmChatterConfig, onChange: (LlmChatterConfig
                 providers.forEach { (key, label) ->
                     FilterChip(
                         selected = config.provider == key,
-                        onClick = { onChange(config.copy(provider = key)) },
+                        onClick = {
+                            if (config.provider != key) {
+                                val nextBaseUrl = when (key) {
+                                    "google" -> "https://generativelanguage.googleapis.com/v1beta/openai/"
+                                    "openrouter" -> "https://openrouter.ai/api/v1"
+                                    "ollama" -> "http://192.168.1.100:11434"
+                                    "openai_compatible" -> LlmChatterConfig.DEFAULT_BASE_URL
+                                    else -> ""
+                                }
+                                onChange(config.copy(provider = key, baseUrl = nextBaseUrl))
+                            }
+                        },
                         label = { Text(label) },
                         modifier = Modifier.focusRing(FilterChipDefaults.shape),
                     )

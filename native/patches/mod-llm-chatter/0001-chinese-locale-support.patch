@@ -23,3 +23,11 @@ index 8bdf698..9ab86fe 100644
      "DE": "German",
      "ES": "Spanish",
      "FR": "French",
+@@ -2210,6 +2211,7 @@ _LANGUAGE_LOCALE_CODES = {
+     "German": "deDE",
+     "Spanish": "esES",
+     "Korean": "koKR",
++    "Simplified Chinese": "zhCN",
+ }
+ 
+ 

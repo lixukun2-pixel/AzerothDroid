@@ -99,7 +99,6 @@ data class LlmChatterConfig(
         put(RUMORS_ENABLE, flag(lettersAndRumors))
 
         // Real-time responsiveness: always prioritize live player speech and fast active polling.
-        put(BRIDGE_ACTIVE_POLL, "0.15")
         put(BRIDGE_MAX_CONCURRENT, "5")
         put(PRIORITY_ENABLE, "1")
         put(PRIORITY_YIELD, "1")
@@ -109,9 +108,12 @@ data class LlmChatterConfig(
         put(GROUP_WIPE_CHANCE, "100")
 
         // Activity-level pacing, emotional expressiveness, and ambient/channel frequencies.
+        // Note: BRIDGE_POLL is parsed with int() by mod-llm-chatter (idle polling seconds);
+        // sub-second responsiveness while players are online uses BRIDGE_ACTIVE_POLL (float).
         when (cleanActivity) {
             "quiet" -> {
-                put(BRIDGE_POLL, "1")
+                put(BRIDGE_POLL, "2")
+                put(BRIDGE_ACTIVE_POLL, "0.25")
                 put(CONVERSATION_PACING, "1.15")
                 put(ACTION_CHANCE, "10")
                 put(EMOTE_CHANCE, "18")
@@ -147,7 +149,8 @@ data class LlmChatterConfig(
                 put(GUILD_ZONE_TOPIC_CHANCE, "8")
             }
             "lively" -> {
-                put(BRIDGE_POLL, "0.3")
+                put(BRIDGE_POLL, "1")
+                put(BRIDGE_ACTIVE_POLL, "0.1")
                 put(CONVERSATION_PACING, "0.65")
                 put(ACTION_CHANCE, "22")
                 put(EMOTE_CHANCE, "38")
@@ -184,7 +187,8 @@ data class LlmChatterConfig(
             }
             else -> {
                 // "standard": natural lively CN WoW player pacing with vivid emotional reactions.
-                put(BRIDGE_POLL, "0.5")
+                put(BRIDGE_POLL, "1")
+                put(BRIDGE_ACTIVE_POLL, "0.15")
                 put(CONVERSATION_PACING, "0.85")
                 put(ACTION_CHANCE, "15")
                 put(EMOTE_CHANCE, "28")

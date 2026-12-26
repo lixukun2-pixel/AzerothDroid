@@ -71,9 +71,10 @@ class LlmChatterBridge(private val context: Context, private val native: NativeR
             // then execute llm_chatter_bridge.py as __main__ with --config.
             val launcher =
                 "import os,runpy,sys; " +
-                    "open(sys.argv[1],'w').write(str(os.getpid())); " +
-                    "sys.argv=[sys.argv[2],'--config',sys.argv[3]]; " +
-                    "runpy.run_path(sys.argv[2],run_name='__main__')"
+                    "p,s,c=sys.argv[1],sys.argv[2],sys.argv[3]; " +
+                    "f=open(p,'w'); f.write(str(os.getpid())); f.close(); " +
+                    "sys.argv=[s,'--config',c]; " +
+                    "runpy.run_path(s,run_name='__main__')"
 
             process = native.command(
                 EXECUTABLE,

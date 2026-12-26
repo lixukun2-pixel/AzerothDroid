@@ -70,13 +70,17 @@ class RealmSettingsTest {
         val llmDist = dist("mod_llm_chatter.conf.dist")
         LlmChatterConfig.PROVIDERS.forEach { provider ->
             LlmChatterConfig.ACTIVITY_LEVELS.forEach { activity ->
+                val overrides = changed.llmChatter.copy(provider = provider, activityLevel = activity).overrides()
                 val rendered = AuthServer.applyOverrides(
                     llmDist,
-                    changed.llmChatter.copy(provider = provider, activityLevel = activity).overrides(),
+                    overrides,
                     quoteValues = false,
                 )
                 // mod-llm-chatter's Python parse_config() reads unquoted values directly.
                 assertTrue(rendered.contains("LLMChatter.Provider = $provider"))
+                // mod-llm-chatter parses Bridge.PollIntervalSeconds with int().
+                assertTrue(overrides.getValue(LlmChatterConfig.BRIDGE_POLL).toInt() >= 1)
+                assertTrue(overrides.getValue(LlmChatterConfig.BRIDGE_ACTIVE_POLL).toFloat() > 0f)
             }
         }
     }
@@ -106,7 +110,8 @@ class RealmSettingsTest {
         assertEquals("1", llm[LlmChatterConfig.MEMORY_ENABLE])
         assertEquals("0", llm[LlmChatterConfig.LETTERS_ENABLE])
         assertEquals("0", llm[LlmChatterConfig.GROUP_PLAYER_MSG_COOLDOWN])
-        assertEquals("0.5", llm[LlmChatterConfig.BRIDGE_POLL])
+        assertEquals("1", llm[LlmChatterConfig.BRIDGE_POLL])
+        assertEquals("0.15", llm[LlmChatterConfig.BRIDGE_ACTIVE_POLL])
         assertEquals("28", llm[LlmChatterConfig.EMOTE_CHANCE])
     }
 
