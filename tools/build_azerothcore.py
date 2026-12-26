@@ -42,6 +42,7 @@ LOCKFILE = ROOT / "tools" / "azerothcore.lock.json"
 SOURCE = ROOT / "native" / "src" / "azerothcore"
 PATCHES = ROOT / "native" / "patches"
 SQL_UPDATES = ROOT / "tools" / "sql_updates"
+SQL_UPDATES_CHARACTERS = ROOT / "tools" / "sql_updates_characters"
 BUILD = ROOT / "native" / ".build" / "azerothcore"
 SDK = Path(os.environ.get("ANDROID_HOME", Path.home() / "Library/Android/sdk"))
 ANDROID_PLATFORM = "android-26"
@@ -311,8 +312,11 @@ def stage_sql(lock: dict) -> None:
     """Zips the SQL AzerothCore's updater reads, laid out as its SourceDirectory.
     data/sql/archive is left out: it only holds already-merged history, and missing
     files are cleaned from the updates table (Updates.CleanDeadRefMaxCount = -1)."""
-    custom_sql = sorted(SQL_UPDATES.glob("*.sql"))
-    custom_hash = hashlib.sha256(b"".join(path.read_bytes() for path in custom_sql)).hexdigest()
+    custom_world_sql = sorted(SQL_UPDATES.glob("*.sql")) if SQL_UPDATES.is_dir() else []
+    custom_char_sql = sorted(SQL_UPDATES_CHARACTERS.glob("*.sql")) if SQL_UPDATES_CHARACTERS.is_dir() else []
+    custom_hash = hashlib.sha256(
+        b"".join(path.read_bytes() for path in (custom_world_sql + custom_char_sql))
+    ).hexdigest()
     identity = hashlib.sha256(
         (json.dumps(lock, sort_keys=True) + custom_hash).encode()
     ).hexdigest()[:16]
@@ -341,8 +345,10 @@ def stage_sql(lock: dict) -> None:
                 if root.startswith("modules/") and "optional" in path.relative_to(root_path).parts:
                     continue
                 zf.write(path, path.relative_to(SOURCE).as_posix())
-        for path in custom_sql:
+        for path in custom_world_sql:
             zf.write(path, f"data/sql/updates/pending_db_world/{path.name}")
+        for path in custom_char_sql:
+            zf.write(path, f"data/sql/updates/pending_db_characters/{path.name}")
     partial.replace(archive)
     termux.write_manifest("azerothcore", manifest)
     print(f"Staged sql.zip ({archive.stat().st_size / 1e6:.0f} MB), client data {manifest['clientData']['version']}")

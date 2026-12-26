@@ -78,7 +78,7 @@ jobs:
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: native/out
-          key: native-out-v1-${{ hashFiles('tools/azerothcore.lock.json', 'tools/termux.lock.json', 'native/patches/**', 'tools/build_azerothcore.py', 'tools/stage_mariadb.py', 'tools/stage_python.py', 'tools/stage_licenses.py', 'tools/termux.py', 'tools/lua_scripts/**', 'tools/sql_updates/**', 'tools/llm_chatter_pylibs/**') }}
+          key: native-out-v1-${{ hashFiles('tools/azerothcore.lock.json', 'tools/termux.lock.json', 'native/patches/**', 'tools/build_azerothcore.py', 'tools/stage_mariadb.py', 'tools/stage_python.py', 'tools/stage_licenses.py', 'tools/termux.py', 'tools/lua_scripts/**', 'tools/sql_updates/**', 'tools/sql_updates_characters/**', 'tools/llm_chatter_pylibs/**') }}
 
       # Install only the SDK components needed for this run (skip 1GB+ NDK/CMake on native cache hit).
       - name: Install Android toolchain

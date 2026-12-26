@@ -366,26 +366,61 @@ private fun LlmChatterCard(config: LlmChatterConfig, onChange: (LlmChatterConfig
             note = "开启简体中文后会同时向模型传入国服中文地图/怪物/任务名",
         ) { onChange(config.copy(language = if (it == 0) "CN" else "GB")) }
 
-        PanelInset { Caption("对话频道与触发范围（可按需自由开关）") }
-        Toggle("小队聊天", "副本/野外组队时的战斗、拾取、任务与提问互动", config.groupChatter) {
+        Choice(
+            "对话风格",
+            if (config.chatterMode == "roleplay") 1 else 0,
+            listOf(0 to "真人玩家", 1 to "角色扮演"),
+            note = "真人玩家：像国服活人队友边打本边聊（短句/黑话/情绪鲜活）；角色扮演：艾泽拉斯原住民口吻",
+        ) { onChange(config.copy(chatterMode = if (it == 1) "roleplay" else "normal")) }
+
+        Choice(
+            "聊天活跃度",
+            when (config.activityLevel) {
+                "quiet" -> 0
+                "lively" -> 2
+                else -> 1
+            },
+            listOf(0 to "安静省流", 1 to "标准真人", 2 to "话痨热闹"),
+            note = "一键联动轮询即时性、表情频率与闲聊触发概率；你在频道说话始终 0 冷却优先响应",
+        ) {
+            onChange(
+                config.copy(
+                    activityLevel = when (it) {
+                        0 -> "quiet"
+                        2 -> "lively"
+                        else -> "standard"
+                    },
+                ),
+            )
+        }
+
+        PanelInset {
+            Caption("对话频道与触发范围（可按需自由开关）")
+            Text(
+                "提示：开启综合 / 公会 / 野外闲聊时，建议同时在上方「机器人」中开启「野外随机机器人」（如 20-60 个）与「机器人公会数」（如 3-5 个），频道里才会有大量活人感机器人互相闲聊。",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        Toggle("小队聊天", "副本/野外组队时的战斗、任务、拾取 Roll 点、吐槽与互动", config.groupChatter) {
             onChange(config.copy(groupChatter = it))
         }
-        Toggle("团本聊天", "团队副本 Boss 战对话与团队士气互动", config.raidChatter) {
+        Toggle("团本聊天", "团队副本 Boss 战喊话、开爆发提醒与士气互动", config.raidChatter) {
             onChange(config.copy(raidChatter = it))
         }
-        Toggle("野外 / 附近闲聊 (/say)", "附近机器人搭话与互动（开启随机野外机器人后更热闹，Token 消耗会增加）", config.proximityChatter) {
+        Toggle("野外 / 附近闲聊 (/say)", "主城与野外路过搭话、围观起哄与随机闲聊", config.proximityChatter) {
             onChange(config.copy(proximityChatter = it))
         }
-        Toggle("综合频道聊天", "世界综合频道的机器人闲聊与玩家回复", config.generalChannel) {
+        Toggle("综合频道聊天", "世界/区域综合频道水友闲聊、晒出货、问任务与回复玩家", config.generalChannel) {
             onChange(config.copy(generalChannel = it))
         }
-        Toggle("公会频道聊天", "公会上线问候、聊天与事件反应", config.guildChatter) {
+        Toggle("公会频道聊天", "公会兄弟上线问好、日常唠嗑与副本/PvP 事件互动", config.guildChatter) {
             onChange(config.copy(guildChatter = it))
         }
         Toggle("战场频道聊天", "战歌峡谷、阿拉希盆地、风暴之眼战场喊话与报点", config.bgChatter) {
             onChange(config.copy(bgChatter = it))
         }
-        Toggle("长期记忆与人设背景", "记住与你一起通关的副本、Boss、成就和背景故事", config.memoryAndBackstory) {
+        Toggle("长期记忆与人设背景", "记住与你一起通关的副本、Boss、成就和稳定性格", config.memoryAndBackstory) {
             onChange(config.copy(memoryAndBackstory = it))
         }
         Toggle("副本后邮件与 NPC 传闻", "通关副本或完成关键任务后机器人寄信赠礼，友善 NPC 传颂你的事迹", config.lettersAndRumors) {

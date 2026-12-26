@@ -167,6 +167,8 @@ class RealmSettingsStore(context: Context) {
                 put(str(PREF_API_KEY), l.apiKey, dl.apiKey)
                 put(str(MODEL), l.model, dl.model)
                 put(str(LANGUAGE), l.language, dl.language)
+                put(str(CHATTER_MODE), l.chatterMode, dl.chatterMode)
+                put(str(PREF_ACTIVITY_LEVEL), l.activityLevel, dl.activityLevel)
                 put(bool(GROUP_ENABLE), l.groupChatter, dl.groupChatter)
                 put(bool(RAID_ENABLE), l.raidChatter, dl.raidChatter)
                 put(bool(PROXIMITY_ENABLE), l.proximityChatter, dl.proximityChatter)
@@ -278,6 +280,8 @@ class RealmSettingsStore(context: Context) {
                     apiKey = prefs[str(PREF_API_KEY)] ?: dl.apiKey,
                     model = prefs[str(MODEL)] ?: dl.model,
                     language = prefs[str(LANGUAGE)] ?: dl.language,
+                    chatterMode = prefs[str(CHATTER_MODE)] ?: dl.chatterMode,
+                    activityLevel = prefs[str(PREF_ACTIVITY_LEVEL)] ?: dl.activityLevel,
                     groupChatter = prefs[bool(GROUP_ENABLE)] ?: dl.groupChatter,
                     raidChatter = prefs[bool(RAID_ENABLE)] ?: dl.raidChatter,
                     proximityChatter = prefs[bool(PROXIMITY_ENABLE)] ?: dl.proximityChatter,

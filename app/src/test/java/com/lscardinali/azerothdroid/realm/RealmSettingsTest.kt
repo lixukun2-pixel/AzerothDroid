@@ -41,12 +41,14 @@ class RealmSettingsTest {
             baseUrl = "https://open.bigmodel.cn/api/paas/v4",
             apiKey = "test-secret-key",
             model = "glm-4-flash",
-            language = "CN",
-            groupChatter = true,
+            language = "GB",
+            chatterMode = "roleplay",
+            activityLevel = "lively",
+            groupChatter = false,
             raidChatter = false,
-            proximityChatter = true,
-            generalChannel = true,
-            guildChatter = true,
+            proximityChatter = false,
+            generalChannel = false,
+            guildChatter = false,
             bgChatter = true,
             memoryAndBackstory = false,
             lettersAndRumors = true,
@@ -67,13 +69,15 @@ class RealmSettingsTest {
         AuthServer.applyOverrides(dist("individualProgression.conf.dist"), changed.progression.overrides())
         val llmDist = dist("mod_llm_chatter.conf.dist")
         LlmChatterConfig.PROVIDERS.forEach { provider ->
-            val rendered = AuthServer.applyOverrides(
-                llmDist,
-                changed.llmChatter.copy(provider = provider).overrides(),
-                quoteValues = false,
-            )
-            // mod-llm-chatter's Python parse_config() reads unquoted values directly.
-            assertTrue(rendered.contains("LLMChatter.Provider = $provider"))
+            LlmChatterConfig.ACTIVITY_LEVELS.forEach { activity ->
+                val rendered = AuthServer.applyOverrides(
+                    llmDist,
+                    changed.llmChatter.copy(provider = provider, activityLevel = activity).overrides(),
+                    quoteValues = false,
+                )
+                // mod-llm-chatter's Python parse_config() reads unquoted values directly.
+                assertTrue(rendered.contains("LLMChatter.Provider = $provider"))
+            }
         }
     }
 
@@ -91,15 +95,19 @@ class RealmSettingsTest {
         assertEquals("1", changed.progression.copy(hideQuestMarkers = true).overrides()[IndividualProgressionConfig.DISABLE_QUEST_MARKERS])
         val llm = LlmChatterConfig.DEFAULT.overrides()
         assertEquals("0", llm[LlmChatterConfig.ENABLE])
+        assertEquals("normal", llm[LlmChatterConfig.CHATTER_MODE])
         assertEquals("CN", llm[LlmChatterConfig.LANGUAGE])
         assertEquals("1", llm[LlmChatterConfig.GROUP_ENABLE])
         assertEquals("1", llm[LlmChatterConfig.RAID_ENABLE])
-        assertEquals("0", llm[LlmChatterConfig.PROXIMITY_ENABLE])
-        assertEquals("0", llm[LlmChatterConfig.GENERAL_ENABLE])
-        assertEquals("0", llm[LlmChatterConfig.GUILD_ENABLE])
+        assertEquals("1", llm[LlmChatterConfig.PROXIMITY_ENABLE])
+        assertEquals("1", llm[LlmChatterConfig.GENERAL_ENABLE])
+        assertEquals("1", llm[LlmChatterConfig.GUILD_ENABLE])
         assertEquals("0", llm[LlmChatterConfig.BG_ENABLE])
         assertEquals("1", llm[LlmChatterConfig.MEMORY_ENABLE])
         assertEquals("0", llm[LlmChatterConfig.LETTERS_ENABLE])
+        assertEquals("0", llm[LlmChatterConfig.GROUP_PLAYER_MSG_COOLDOWN])
+        assertEquals("0.5", llm[LlmChatterConfig.BRIDGE_POLL])
+        assertEquals("28", llm[LlmChatterConfig.EMOTE_CHANCE])
     }
 
     @Test

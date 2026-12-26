@@ -1,0 +1,81 @@
+diff --git a/tools/chatter_mode.py b/tools/chatter_mode.py
+index 1cc7c64..7f48aac 100644
+--- a/tools/chatter_mode.py
++++ b/tools/chatter_mode.py
+@@ -229,6 +229,68 @@ def build_player_chat_guidance(
+         channel,
+         "Use casual party chat between people playing together.",
+     )
++    cn_extra = ""
++    try:
++        from chatter_shared import get_language_label
++        if get_language_label() == "Simplified Chinese":
++            cn_channel = {
++                'general': (
++                    "Channel vibe (综合频道): chat like lively CN WoW "
++                    "server players in zone General chat — talk about "
++                    "current quests, drops, forming groups, griping about "
++                    "bad RNG, or riffing off each other's jokes."
++                ),
++                'guild': (
++                    "Channel vibe (公会频道): chat like familiar guildmates "
++                    "hanging out — greet people coming online, ask what "
++                    "dungeons or quests others are running, hype up purple "
++                    "drops, and trade light-hearted banter."
++                ),
++                'say': (
++                    "Channel vibe (附近/say): casual in-passing remarks to "
++                    "nearby players in towns or open world, reacting to "
++                    "mobs, gear, duels, or funny moments right in front of "
++                    "you."
++                ),
++                'raid': (
++                    "Channel vibe (团本): quick, expressive raid-night "
++                    "banter — call out mechanics, burst/bloodlust, close "
++                    "calls, wipe jokes, and hype when a boss goes down or "
++                    "good loot drops."
++                ),
++                'battleground': (
++                    "Channel vibe (战场): punchy, energetic BG callouts "
++                    "and quick reactions to flags, nodes, and skirmishes."
++                ),
++            }.get(
++                channel,
++                (
++                    "Channel vibe (小队): lively party chat while running "
++                    "dungeons or quests together — react immediately to "
++                    "pulls, close saves, wipes, loot rolls, quests, or "
++                    "chat casually while running/drinking."
++                ),
++            )
++            cn_extra = (
++                " CN REAL-PLAYER STYLE: Sound like a real Chinese WoW 3.3.5a "
++                "player typing mid-game, NOT a lore NPC and NOT an AI "
++                "assistant. Keep most lines short and punchy (about 6-25 "
++                "Chinese characters, like typing between GCDs). Show vivid, "
++                "human emotional energy: react with genuine excitement and "
++                "cheering on boss kills or blue/purple loot (e.g. 出货了, "
++                "手真红, 终于过了), light-hearted panic, self-deprecation, "
++                "or friendly teasing on near-wipes/OT/aggro pulls (e.g. "
++                "差点灭了, 奶手都按冒烟了, 谁多拉了一波哈哈), and relaxed "
++                "humor during downtime. Use authentic CN WoW 3.3.5a player "
++                "shorthand naturally when it fits (OT, 开嗜血/英勇, 奶一口, "
++                "别踩水, 拉稳, 灭了跑尸, 红手/黑手, 摸尸体, 等回蓝, 开怪, "
++                "清任务, 需求/贪婪), without forcing jargon or stiff "
++                "punctuation. "
++                f"{cn_channel}"
++            )
++    except Exception:
++        cn_extra = ""
++
+     return (
+         "CHAT MODE: NORMAL. Speak as a person playing WoW, not as an "
+         "inhabitant of Azeroth. Race, class, level, gear, deaths, travel, "
+@@ -245,6 +307,7 @@ def build_player_chat_guidance(
+         "abuse, l33tspeak, meme spam, current social-media slang, and "
+         "customer-service or motivational-assistant phrasing. Natural "
+         "kindness, patience, and complete sentences are welcome."
++        f"{cn_extra}"
+     )
+ 
+ 
