@@ -55,8 +55,13 @@ APPS = {
         "modules/mod-autobalance/conf/AutoBalance.conf.dist",
         "modules/mod-individual-progression/conf/individualProgression.conf.dist",
         "modules/mod-dungeon-clear/conf/mod_dungeon_clear.conf.dist",
+        "modules/mod-llm-chatter/conf/mod_llm_chatter.conf.dist",
     ],
 }
+
+# Unused files omitted when packing mod-llm-chatter/tools into assets/llm_chatter/bridge.zip.
+LLM_CHATTER_SKIP_DIRS = {"tests", "__pycache__"}
+LLM_CHATTER_SKIP_FILES = {"requirements.txt"}
 
 
 def run(*cmd: str | Path, cwd: Path | None = None) -> None:
@@ -228,6 +233,7 @@ def stage(usr: Path, app: str, lock: dict) -> None:
         shutil.copyfile(SOURCE / conf, assets / Path(conf).name)
     if app == "worldserver":
         shutil.copytree(ROOT / "tools" / "lua_scripts", assets / "lua_scripts")
+        stage_llm_chatter(lock)
 
     modules = {name: pin["commit"] for name, pin in lock.get("modules", {}).items()}
     termux.write_manifest(app, {
@@ -238,6 +244,50 @@ def stage(usr: Path, app: str, lock: dict) -> None:
     })
     size = (termux.JNI / f"lib{app}.so").stat().st_size / 1e6
     print(f"Staged {app} ({size:.1f} MB) with {len(links)} libraries, AzerothCore {lock['commit'][:10]}")
+
+
+def stage_llm_chatter(lock: dict) -> None:
+    """Packs mod-llm-chatter's Python bridge and pure-Python shims into bridge.zip."""
+    pin = lock.get("modules", {}).get("mod-llm-chatter")
+    if not pin:
+        return
+    tools_src = SOURCE / "modules" / "mod-llm-chatter" / "tools"
+    pylibs_src = ROOT / "tools" / "llm_chatter_pylibs"
+    if not tools_src.is_dir():
+        sys.exit(f"mod-llm-chatter tools dir not found at {tools_src}")
+    assets = termux.ASSETS / "llm_chatter"
+    if assets.exists():
+        shutil.rmtree(assets)
+    assets.mkdir(parents=True)
+    archive = assets / "bridge.zip"
+    partial = archive.with_suffix(".part")
+    count = 0
+    with zipfile.ZipFile(partial, "w", zipfile.ZIP_DEFLATED, compresslevel=9) as zf:
+        for path in sorted(tools_src.rglob("*")):
+            if not path.is_file():
+                continue
+            rel = path.relative_to(tools_src)
+            if any(part in LLM_CHATTER_SKIP_DIRS for part in rel.parts):
+                continue
+            if rel.name in LLM_CHATTER_SKIP_FILES or path.suffix in (".pyc", ".pyo"):
+                continue
+            zf.write(path, f"tools/{rel.as_posix()}")
+            count += 1
+        for path in sorted(pylibs_src.rglob("*")):
+            if not path.is_file():
+                continue
+            rel = path.relative_to(pylibs_src)
+            if "__pycache__" in rel.parts or path.suffix in (".pyc", ".pyo"):
+                continue
+            zf.write(path, f"pylibs/{rel.as_posix()}")
+            count += 1
+    partial.replace(archive)
+    termux.write_manifest("llm_chatter", {
+        "commit": pin["commit"],
+        "bridgeZip": "bridge.zip",
+        "bridgeSha256": termux.sha256(archive),
+    })
+    print(f"Staged llm_chatter bridge.zip ({archive.stat().st_size / 1e6:.1f} MB, {count} files)")
 
 
 def client_data_release() -> dict:
@@ -276,9 +326,14 @@ def stage_sql(lock: dict) -> None:
     partial = archive.with_suffix(".part")
     with zipfile.ZipFile(partial, "w", zipfile.ZIP_DEFLATED, compresslevel=9) as zf:
         for root in roots:
-            for path in sorted((SOURCE / root).rglob("*")):
-                if path.is_file():
-                    zf.write(path, path.relative_to(SOURCE).as_posix())
+            root_path = SOURCE / root
+            for path in sorted(root_path.rglob("*")):
+                if not path.is_file():
+                    continue
+                # Never auto-apply module optional/ maintenance SQL (e.g. mod-llm-chatter memory_cleanup.sql).
+                if root.startswith("modules/") and "optional" in path.relative_to(root_path).parts:
+                    continue
+                zf.write(path, path.relative_to(SOURCE).as_posix())
         for path in custom_sql:
             zf.write(path, f"data/sql/updates/pending_db_world/{path.name}")
     partial.replace(archive)

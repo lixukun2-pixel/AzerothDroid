@@ -49,6 +49,7 @@ PREFIX = "data/data/com.termux/files/usr"
 # Top-level packages; their Depends closure is resolved into the lockfile.
 ROOT_PACKAGES = [
     "mariadb",
+    "python",
     "boost", "boost-headers", "boost-static",
     "openssl", "zlib", "libbz2", "liblzma",
 ]

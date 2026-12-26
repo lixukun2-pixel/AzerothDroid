@@ -33,6 +33,7 @@ class WorldServer(context: Context, private val native: NativeRuntime, private v
     private val runDir = File(root, "run")
     private val logsDir = File(root, "logs")
     private val configFile = File(etcDir, "worldserver.conf")
+    val llmChatterConfigFile = File(etcDir, "modules/mod_llm_chatter.conf")
     private val pidFile = File(runDir, "worldserver.pid")
     /** AzerothCore's own log (Appender.Server), rewritten on each start. */
     val logFile = File(logsDir, "Server.log")
@@ -143,9 +144,11 @@ class WorldServer(context: Context, private val native: NativeRuntime, private v
         val autoBalanceDist = File(etcDir, "modules/AutoBalance.conf.dist")
         val progressionDist = File(etcDir, "modules/individualProgression.conf.dist")
         val dungeonClearDist = File(etcDir, "modules/mod_dungeon_clear.conf.dist")
+        val llmChatterDist = File(etcDir, "modules/mod_llm_chatter.conf.dist")
         native.copyAssets(assets + "AutoBalance.conf.dist", autoBalanceDist)
         native.copyAssets(assets + "individualProgression.conf.dist", progressionDist)
         native.copyAssets(assets + "mod_dungeon_clear.conf.dist", dungeonClearDist)
+        native.copyAssets(assets + "mod_llm_chatter.conf.dist", llmChatterDist)
         native.copyAssets(assets + "lua_scripts", File(root, "lua_scripts"))
 
         // Infrastructure last: these are the app's, whatever the settings say.
@@ -198,6 +201,28 @@ class WorldServer(context: Context, private val native: NativeRuntime, private v
         // The module ships defaults only; keep its defaults (DungeonClear.Enable = 1) and
         // make the file explicit so a missing template fails loudly during setup.
         File(etcDir, "modules/mod_dungeon_clear.conf").writeText(dungeonClearDist.readText())
+
+        // mod-llm-chatter's Python parse_config() reads raw values without stripping quotes,
+        // and AzerothCore's C++ ConfigMgr accepts unquoted values too.
+        val llmRoot = File(root.parentFile, "llm_chatter")
+        val llmRunDir = File(llmRoot, "run").apply { mkdirs() }
+        val llmLogsDir = File(llmRoot, "logs").apply { mkdirs() }
+        val llmOverrides = settings.llmChatter.overrides() + mapOf(
+            "LLMChatter.Database.Host" to "127.0.0.1",
+            "LLMChatter.Database.Port" to MariaDbServer.PORT.toString(),
+            "LLMChatter.Database.User" to "acore",
+            "LLMChatter.Database.Password" to "acore",
+            "LLMChatter.Database.Name" to "acore_characters",
+            "LLMChatter.RuntimeDir" to llmRunDir.path,
+            "LLMChatter.HealthCheck.Enable" to "1",
+            "LLMChatter.HealthCheck.LLMProbe" to "1",
+            "LLMChatter.HealthCheck.LogPath" to File(llmLogsDir, "healthcheck.log").path,
+            "LLMChatter.RequestLog.Enable" to "0",
+            "LLMChatter.RequestLog.Path" to File(llmLogsDir, "llm_requests.jsonl").path,
+        )
+        llmChatterConfigFile.writeText(
+            AuthServer.applyOverrides(llmChatterDist.readText(), llmOverrides, quoteValues = false),
+        )
 
         val botOverrides = settings.bots.overrides() +
             ("PlayerbotsDatabaseInfo" to "127.0.0.1;${MariaDbServer.PORT};acore;acore;acore_playerbots")

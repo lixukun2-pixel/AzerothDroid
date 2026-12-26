@@ -163,15 +163,21 @@ class AuthServer(context: Context, private val native: NativeRuntime, private va
          * Replaces each [overrides] key's line in [conf] (a missing key is an error, so typos
          * fail loudly) and appends [additions]: keys our patches add, absent from the dist.
          */
-        fun applyOverrides(conf: String, overrides: Map<String, String>, additions: Map<String, String> = emptyMap()): String {
+        fun applyOverrides(
+            conf: String,
+            overrides: Map<String, String>,
+            additions: Map<String, String> = emptyMap(),
+            quoteValues: Boolean = true,
+        ): String {
+            val format = { value: String -> if (quoteValues) quote(value) else value }
             val replaced = overrides.entries.fold(conf) { text, (key, value) ->
                 val line = Regex("""^${Regex.escape(key)}\s*=.*$""", RegexOption.MULTILINE)
                 check(line.containsMatchIn(text)) { "config key $key not found" }
-                text.replace(line, Regex.escapeReplacement("$key = ${quote(value)}"))
+                text.replace(line, Regex.escapeReplacement("$key = ${format(value)}"))
             }
             if (additions.isEmpty()) return replaced
             return replaced.trimEnd() + "\n\n# AzerothDroid patches\n" +
-                additions.entries.joinToString("") { (key, value) -> "$key = ${quote(value)}\n" }
+                additions.entries.joinToString("") { (key, value) -> "$key = ${format(value)}\n" }
         }
 
         fun hasKey(conf: String, key: String) =

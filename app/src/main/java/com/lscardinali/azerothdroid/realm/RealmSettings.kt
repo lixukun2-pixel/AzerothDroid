@@ -21,12 +21,14 @@ data class RealmSettings(
     val bots: PlayerbotsConfig = PlayerbotsConfig.MODEST,
     val autoBalance: AutoBalanceConfig = AutoBalanceConfig.DEFAULT,
     val progression: IndividualProgressionConfig = IndividualProgressionConfig.DEFAULT,
+    val llmChatter: LlmChatterConfig = LlmChatterConfig.DEFAULT,
 ) {
-    fun errors(): List<String> = world.errors() + bots.errors() + autoBalance.errors() + progression.errors() + buildList {
-        if (bots.maxLevel > world.maxPlayerLevel) {
-            add("${PlayerbotsConfig.MAX_LEVEL} must not exceed ${WorldConfig.MAX_PLAYER_LEVEL}")
+    fun errors(): List<String> =
+        world.errors() + bots.errors() + autoBalance.errors() + progression.errors() + llmChatter.errors() + buildList {
+            if (bots.maxLevel > world.maxPlayerLevel) {
+                add("${PlayerbotsConfig.MAX_LEVEL} must not exceed ${WorldConfig.MAX_PLAYER_LEVEL}")
+            }
         }
-    }
 
     companion object {
         val DEFAULT = RealmSettings()
@@ -156,6 +158,24 @@ class RealmSettingsStore(context: Context) {
                 put(bool(DISABLE_RDF), p.disableRandomDungeonFinder, dp.disableRandomDungeonFinder)
                 put(bool(DISABLE_QUEST_MARKERS), p.hideQuestMarkers, dp.hideQuestMarkers)
             }
+            val l = settings.llmChatter
+            val dl = LlmChatterConfig.DEFAULT
+            with(LlmChatterConfig) {
+                put(bool(ENABLE), l.enabled, dl.enabled)
+                put(str(PROVIDER), l.provider, dl.provider)
+                put(str(PREF_BASE_URL), l.baseUrl, dl.baseUrl)
+                put(str(PREF_API_KEY), l.apiKey, dl.apiKey)
+                put(str(MODEL), l.model, dl.model)
+                put(str(LANGUAGE), l.language, dl.language)
+                put(bool(GROUP_ENABLE), l.groupChatter, dl.groupChatter)
+                put(bool(RAID_ENABLE), l.raidChatter, dl.raidChatter)
+                put(bool(PROXIMITY_ENABLE), l.proximityChatter, dl.proximityChatter)
+                put(bool(GENERAL_ENABLE), l.generalChannel, dl.generalChannel)
+                put(bool(GUILD_ENABLE), l.guildChatter, dl.guildChatter)
+                put(bool(BG_ENABLE), l.bgChatter, dl.bgChatter)
+                put(bool(MEMORY_ENABLE), l.memoryAndBackstory, dl.memoryAndBackstory)
+                put(bool(LETTERS_ENABLE), l.lettersAndRumors, dl.lettersAndRumors)
+            }
         }
 
         fun decode(prefs: Preferences): RealmSettings {
@@ -249,11 +269,31 @@ class RealmSettingsStore(context: Context) {
                     hideQuestMarkers = prefs[bool(DISABLE_QUEST_MARKERS)] ?: dp.hideQuestMarkers,
                 )
             }
-            return RealmSettings(world, bots, autoBalance, progression)
+            val dl = LlmChatterConfig.DEFAULT
+            val llmChatter = with(LlmChatterConfig) {
+                LlmChatterConfig(
+                    enabled = prefs[bool(ENABLE)] ?: dl.enabled,
+                    provider = prefs[str(PROVIDER)] ?: dl.provider,
+                    baseUrl = prefs[str(PREF_BASE_URL)] ?: dl.baseUrl,
+                    apiKey = prefs[str(PREF_API_KEY)] ?: dl.apiKey,
+                    model = prefs[str(MODEL)] ?: dl.model,
+                    language = prefs[str(LANGUAGE)] ?: dl.language,
+                    groupChatter = prefs[bool(GROUP_ENABLE)] ?: dl.groupChatter,
+                    raidChatter = prefs[bool(RAID_ENABLE)] ?: dl.raidChatter,
+                    proximityChatter = prefs[bool(PROXIMITY_ENABLE)] ?: dl.proximityChatter,
+                    generalChannel = prefs[bool(GENERAL_ENABLE)] ?: dl.generalChannel,
+                    guildChatter = prefs[bool(GUILD_ENABLE)] ?: dl.guildChatter,
+                    bgChatter = prefs[bool(BG_ENABLE)] ?: dl.bgChatter,
+                    memoryAndBackstory = prefs[bool(MEMORY_ENABLE)] ?: dl.memoryAndBackstory,
+                    lettersAndRumors = prefs[bool(LETTERS_ENABLE)] ?: dl.lettersAndRumors,
+                )
+            }
+            return RealmSettings(world, bots, autoBalance, progression, llmChatter)
         }
 
         private fun int(key: String) = intPreferencesKey(key)
         private fun float(key: String) = floatPreferencesKey(key)
         private fun bool(key: String) = booleanPreferencesKey(key)
+        private fun str(key: String) = stringPreferencesKey(key)
     }
 }

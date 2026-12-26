@@ -27,6 +27,11 @@
       "repo": "https://github.com/azerothcore/mod-ale.git",
       "branch": "master",
       "commit": "a186f5997d953b6ccaf7861d6ab4472db4ef8d52"
+    },
+    "mod-llm-chatter": {
+      "repo": "https://github.com/Hokken/mod-llm-chatter.git",
+      "branch": "master",
+      "commit": "1d6b0c22f6090c4b35aa5b5cba566f8ed4d66a99"
     }
   }
 }

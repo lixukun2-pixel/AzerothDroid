@@ -30,6 +30,8 @@ class IdleGuard(
     private val console: WorldConsole,
     private val authLog: File,
     private val pauseWhenIdle: Boolean,
+    private val onPause: () -> Unit = {},
+    private val onResume: () -> Unit = {},
 ) {
     private val scheduler = Executors.newSingleThreadScheduledExecutor()
     @Volatile private var lastActiveAt = SystemClock.elapsedRealtime()
@@ -62,6 +64,7 @@ class IdleGuard(
         loginObserver.stopWatching()
         scheduler.shutdownNow()
         world.resume()
+        onResume()
         releaseLocks()
     }
 
@@ -84,6 +87,7 @@ class IdleGuard(
         if (pauseWhenIdle && now - lastActiveAt >= IDLE_MS) {
             runCatching { console.execute("saveall") }.onFailure { Log.w(TAG, "saveall before pause failed", it) }
             world.pause()
+            onPause()
         }
     }
 
@@ -105,6 +109,7 @@ class IdleGuard(
             if (world.state == WorldServer.State.PAUSED) {
                 Log.i(TAG, "Login: resuming the world server")
                 world.resume()
+                onResume()
             }
         }
     }

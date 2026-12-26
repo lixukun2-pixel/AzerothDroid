@@ -49,6 +49,9 @@ jobs:
       - name: Stage MariaDB
         run: python3 tools/stage_mariadb.py
 
+      - name: Stage Python
+        run: python3 tools/stage_python.py
+
       # Four jobs, not ninja's default six: the larger files need several GB of RAM each.
       - name: Build AzerothCore and mod-playerbots
         run: python3 tools/build_azerothcore.py --jobs 4

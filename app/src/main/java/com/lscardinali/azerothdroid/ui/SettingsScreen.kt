@@ -24,6 +24,7 @@ import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -44,11 +45,14 @@ import androidx.compose.ui.input.InputMode
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalInputModeManager
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.lscardinali.azerothdroid.realm.AutoBalanceConfig
 import com.lscardinali.azerothdroid.realm.DataPack
 import com.lscardinali.azerothdroid.realm.IndividualProgressionConfig
+import com.lscardinali.azerothdroid.realm.LlmChatterConfig
 import com.lscardinali.azerothdroid.realm.PlayerbotsConfig
 import com.lscardinali.azerothdroid.realm.RealmSettings
 import com.lscardinali.azerothdroid.realm.RealmSettingsStore
@@ -119,6 +123,7 @@ fun SettingsScreen(modifier: Modifier, primaryFocus: FocusRequester, realmRunnin
                 key(generation) {
                     BotsCard(current.bots, unparsed) { draft = current.copy(bots = it) }
                     BotWorldCard(current.bots, unparsed) { draft = current.copy(bots = it) }
+                    LlmChatterCard(current.llmChatter) { draft = current.copy(llmChatter = it) }
                     RatesCard(current.world, unparsed) { draft = current.copy(world = it) }
                     WorldCard(current.world, unparsed) { draft = current.copy(world = it) }
                     AutoBalanceCard(current.autoBalance, unparsed) { draft = current.copy(autoBalance = it) }
@@ -238,6 +243,154 @@ private fun BotsCard(bots: PlayerbotsConfig, unparsed: SnapshotStateMap<String, 
         Toggle("把我的其他角色作为机器人登录", null, bots.altBotAutologin) { onChange(bots.copy(altBotAutologin = it)) }
         Toggle("随机机器人邀请玩家", "加入队伍、团队和公会", bots.invitePlayers) { onChange(bots.copy(invitePlayers = it)) }
         Toggle("机器人加入队伍时自动召唤", null, bots.summonWhenGroup) { onChange(bots.copy(summonWhenGroup = it)) }
+    }
+}
+
+@Composable
+private fun LlmChatterCard(config: LlmChatterConfig, onChange: (LlmChatterConfig) -> Unit) {
+    var showApiKey by remember { mutableStateOf(false) }
+    SettingsCard("AI 机器人对话") {
+        Toggle(
+            "启用 AI 机器人对话",
+            "mod-llm-chatter：内嵌 Python 桥接调用云端或局域网大模型，让机器人自然角色扮演聊天（关闭时不占用额外内存）",
+            config.enabled,
+        ) { onChange(config.copy(enabled = it)) }
+        if (!config.enabled) return@SettingsCard
+
+        val matchedPreset = LlmChatterConfig.PRESETS.firstOrNull {
+            it.provider == config.provider && it.baseUrl == config.baseUrl
+        }
+        PanelInset {
+            Label("推荐接口预设（点击自动填入地址与模型）", matchedPreset?.note ?: "支持任意 OpenAI 兼容接口、Gemini、OpenRouter、Anthropic 或局域网 Ollama", memoryHeavy = false)
+            @OptIn(ExperimentalLayoutApi::class)
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                LlmChatterConfig.PRESETS.forEach { preset ->
+                    FilterChip(
+                        selected = matchedPreset?.id == preset.id,
+                        onClick = {
+                            onChange(
+                                config.copy(
+                                    provider = preset.provider,
+                                    baseUrl = preset.baseUrl,
+                                    model = preset.model,
+                                ),
+                            )
+                        },
+                        label = { Text(preset.label) },
+                        modifier = Modifier.focusRing(FilterChipDefaults.shape),
+                    )
+                }
+            }
+        }
+
+        PanelInset {
+            Label("接口协议（Provider）", null, memoryHeavy = false)
+            @OptIn(ExperimentalLayoutApi::class)
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                val providers = listOf(
+                    "openai_compatible" to "OpenAI 兼容",
+                    "google" to "Gemini",
+                    "openrouter" to "OpenRouter",
+                    "openai" to "OpenAI",
+                    "anthropic" to "Anthropic",
+                    "ollama" to "Ollama",
+                )
+                providers.forEach { (key, label) ->
+                    FilterChip(
+                        selected = config.provider == key,
+                        onClick = { onChange(config.copy(provider = key)) },
+                        label = { Text(label) },
+                        modifier = Modifier.focusRing(FilterChipDefaults.shape),
+                    )
+                }
+            }
+        }
+
+        if (config.provider in setOf("openai_compatible", "ollama", "google", "openrouter")) {
+            ControllerTextField(
+                value = config.baseUrl,
+                onValueChange = { onChange(config.copy(baseUrl = it)) },
+                label = "接口地址（Base URL）",
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
+                supportingText = {
+                    Text(
+                        when (config.provider) {
+                            "ollama" -> "示例：http://192.168.1.100:11434"
+                            "google" -> "默认：https://generativelanguage.googleapis.com/v1beta/openai/"
+                            "openrouter" -> "默认：https://openrouter.ai/api/v1"
+                            else -> "示例：https://api.siliconflow.cn/v1 或 https://open.bigmodel.cn/api/paas/v4"
+                        },
+                    )
+                },
+                modifier = Modifier.padding(horizontal = 8.dp),
+            )
+        }
+
+        ControllerTextField(
+            value = config.apiKey,
+            onValueChange = { onChange(config.copy(apiKey = it)) },
+            label = "API Key",
+            visualTransformation = if (showApiKey) VisualTransformation.None else PasswordVisualTransformation(),
+            supportingText = {
+                Text(
+                    if (config.provider == "ollama") {
+                        "Ollama 通常无需填写"
+                    } else {
+                        "仅保存在本机应用数据中；局域网无鉴权服务可留空"
+                    },
+                )
+            },
+            modifier = Modifier.padding(horizontal = 8.dp),
+        )
+        PanelInset {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                TextButton(
+                    onClick = { showApiKey = !showApiKey },
+                    modifier = Modifier.focusRing(ButtonDefaults.textShape),
+                ) { Text(if (showApiKey) "隐藏 API Key" else "显示 API Key") }
+            }
+        }
+
+        ControllerTextField(
+            value = config.model,
+            onValueChange = { onChange(config.copy(model = it)) },
+            label = "模型名称（Model）",
+            supportingText = { Text("例如 Qwen/Qwen2.5-7B-Instruct、glm-4-flash、Qwen/Qwen3-32B、deepseek-chat") },
+            modifier = Modifier.padding(horizontal = 8.dp),
+        )
+
+        Choice(
+            "机器人回复语言",
+            if (config.language.equals("CN", ignoreCase = true)) 0 else 1,
+            listOf(0 to "简体中文 (CN)", 1 to "English (GB)"),
+            note = "开启简体中文后会同时向模型传入国服中文地图/怪物/任务名",
+        ) { onChange(config.copy(language = if (it == 0) "CN" else "GB")) }
+
+        PanelInset { Caption("对话频道与触发范围（可按需自由开关）") }
+        Toggle("小队聊天", "副本/野外组队时的战斗、拾取、任务与提问互动", config.groupChatter) {
+            onChange(config.copy(groupChatter = it))
+        }
+        Toggle("团本聊天", "团队副本 Boss 战对话与团队士气互动", config.raidChatter) {
+            onChange(config.copy(raidChatter = it))
+        }
+        Toggle("野外 / 附近闲聊 (/say)", "附近机器人搭话与互动（开启随机野外机器人后更热闹，Token 消耗会增加）", config.proximityChatter) {
+            onChange(config.copy(proximityChatter = it))
+        }
+        Toggle("综合频道聊天", "世界综合频道的机器人闲聊与玩家回复", config.generalChannel) {
+            onChange(config.copy(generalChannel = it))
+        }
+        Toggle("公会频道聊天", "公会上线问候、聊天与事件反应", config.guildChatter) {
+            onChange(config.copy(guildChatter = it))
+        }
+        Toggle("战场频道聊天", "战歌峡谷、阿拉希盆地、风暴之眼战场喊话与报点", config.bgChatter) {
+            onChange(config.copy(bgChatter = it))
+        }
+        Toggle("长期记忆与人设背景", "记住与你一起通关的副本、Boss、成就和背景故事", config.memoryAndBackstory) {
+            onChange(config.copy(memoryAndBackstory = it))
+        }
+        Toggle("副本后邮件与 NPC 传闻", "通关副本或完成关键任务后机器人寄信赠礼，友善 NPC 传颂你的事迹", config.lettersAndRumors) {
+            onChange(config.copy(lettersAndRumors = it))
+        }
     }
 }
 

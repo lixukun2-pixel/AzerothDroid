@@ -30,6 +30,7 @@ SOURCE_NOTICES = {
     "mod-individual-progression-LICENSE.txt": "modules/mod-individual-progression/LICENSE",
     "mod-dungeon-clear-LICENSE.txt": "modules/mod-dungeon-clear/LICENSE",
     "mod-ale-LICENSE.txt": "modules/mod-ale/LICENSE",
+    "mod-llm-chatter-LICENSE.txt": "modules/mod-llm-chatter/LICENSE",
     "argon2-LICENSE.txt": "deps/argon2/LICENSE",
     "fmt-LICENSE.txt": "deps/fmt/LICENSE",
     "g3dlite-license.cpp.txt": "deps/g3dlite/source/license.cpp",
@@ -50,6 +51,7 @@ PACKAGE_NOTICES = {
     "liblzma-COPYING.txt": "liblzma/COPYING",
     "ncurses-LICENSE.txt": "ncurses/copyright",
     "pcre2-LICENSE.txt": "pcre2/LICENCE.md",
+    "python-LICENSE.txt": "python/LICENSE",
     "zlib-LICENSE.txt": "zlib/copyright",
 }
 
@@ -65,6 +67,7 @@ def stage(usr: Path) -> None:
         shutil.copyfile(text, assets / text.name)
     sources = [(name, SOURCE / path) for name, path in SOURCE_NOTICES.items()]
     sources += [(name, usr / "share" / "doc" / path) for name, path in PACKAGE_NOTICES.items()]
+    sources += [("pymysql-LICENSE.txt", termux.ROOT / "tools" / "llm_chatter_pylibs" / "pymysql" / "LICENSE")]
     for name, path in sources:
         # Fail rather than quietly ship an APK that lacks a required notice.
         if not path.is_file():

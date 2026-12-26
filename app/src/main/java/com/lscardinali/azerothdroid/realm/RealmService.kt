@@ -43,6 +43,7 @@ class RealmService : Service() {
     private lateinit var database: MariaDbServer
     private lateinit var auth: AuthServer
     private lateinit var world: WorldServer
+    private lateinit var llmBridge: LlmChatterBridge
     private lateinit var dataPack: DataPack
     private lateinit var console: WorldConsole
     @Volatile private var idleGuard: IdleGuard? = null
@@ -77,6 +78,7 @@ class RealmService : Service() {
         dataPack = DataPack(this)
         auth = AuthServer(this, native, dataPack)
         world = WorldServer(this, native, dataPack)
+        llmBridge = LlmChatterBridge(this, native)
         console = WorldConsole(this)
     }
 
@@ -130,10 +132,15 @@ class RealmService : Service() {
             val settings = RealmSettingsStore(this).load()
             world.start(settings)
             if (world.state == WorldServer.State.RUNNING) {
+                if (settings.llmChatter.enabled) {
+                    llmBridge.start(settings.llmChatter, world.llmChatterConfigFile)
+                }
                 idleGuard = IdleGuard(
                     this, world, console, auth.logFile,
                     // Without that, bots are meant to live on with nobody playing.
                     pauseWhenIdle = settings.bots.disabledWithoutRealPlayer,
+                    onPause = { llmBridge.pause() },
+                    onResume = { llmBridge.resume() },
                 ).also { it.start() }
             }
         }
@@ -146,9 +153,32 @@ class RealmService : Service() {
      */
     private fun checkServers() {
         if (!running || restarting) return
-        // Check all three: each marks itself FAILED.
+        // Check core servers first: each marks itself FAILED.
         val exited = listOf(database.checkExited(), auth.checkExited(), world.checkExited())
-        if (exited.none { it }) return
+        if (exited.none { it }) {
+            // If only the optional LLM bridge died, restart it in place without kicking players.
+            if (llmBridge.checkExited()) {
+                val now = SystemClock.elapsedRealtime()
+                restartTimes.removeAll { now - it > RESTART_WINDOW_MS }
+                if (restartTimes.size < MAX_RESTARTS) {
+                    restartTimes += now
+                    restarting = true
+                    Log.w(TAG, "LLM chatter bridge exited unexpectedly; restarting bridge")
+                    lifecycle.execute {
+                        try {
+                            val settings = RealmSettingsStore(this).load()
+                            if (world.state == WorldServer.State.RUNNING && settings.llmChatter.enabled) {
+                                llmBridge.stop()
+                                llmBridge.start(settings.llmChatter, world.llmChatterConfigFile)
+                            }
+                        } finally {
+                            restarting = false
+                        }
+                    }
+                }
+            }
+            return
+        }
         val now = SystemClock.elapsedRealtime()
         restartTimes.removeAll { now - it > RESTART_WINDOW_MS }
         if (restartTimes.size >= MAX_RESTARTS) {
@@ -203,10 +233,11 @@ class RealmService : Service() {
         }
     }
 
-    /** Reverse start order: servers first, so their last writes reach the database. */
+    /** Reverse start order: bridge & servers first, so their last writes reach the database. */
     private fun stopStack() {
         idleGuard?.stop()
         idleGuard = null
+        llmBridge.stop()
         world.stop()
         auth.stop()
         database.stop()
@@ -258,6 +289,7 @@ class RealmService : Service() {
             .put("database", database.status())
             .put("authserver", auth.status())
             .put("worldserver", world.status().put("realmAddress", realmAddress))
+            .put("llmChatter", llmBridge.status())
             .put("dataPack", dataPack.status())
     }
 

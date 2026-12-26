@@ -1,0 +1,25 @@
+diff --git a/src/LLMChatterConfig.cpp b/src/LLMChatterConfig.cpp
+index 3bdd58b..4781340 100644
+--- a/src/LLMChatterConfig.cpp
++++ b/src/LLMChatterConfig.cpp
+@@ -316,6 +316,8 @@ LocaleConstant ResolveModuleLocale(std::string code)
+         return LOCALE_esES;
+     if (code == "KO")
+         return LOCALE_koKR;
++    if (code == "CN" || code == "ZH" || code == "ZHCN")
++        return LOCALE_zhCN;
+     if (code == "US" || code == "GB" || code == "EN")
+         return LOCALE_enUS;
+ 
+diff --git a/tools/chatter_shared.py b/tools/chatter_shared.py
+index 8bdf698..9ab86fe 100644
+--- a/tools/chatter_shared.py
++++ b/tools/chatter_shared.py
+@@ -2043,6 +2043,7 @@ _language = ""
+ 
+ # Human-readable label used in the prompt rule.
+ _LANGUAGE_LABELS = {
++    "CN": "Simplified Chinese",
+     "DE": "German",
+     "ES": "Spanish",
+     "FR": "French",

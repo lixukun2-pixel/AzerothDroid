@@ -152,7 +152,14 @@ private fun RealmPanel(
 @Composable
 private fun ServersPanel(status: JSONObject) {
     Panel("服务进程", contentPadding = PaddingValues(top = 16.dp), readable = true) {
-        SERVERS.forEach { (key, name) ->
+        val rows = buildList {
+            addAll(SERVERS)
+            val llmState = status.optJSONObject("llmChatter")?.optString("state")
+            if (!llmState.isNullOrEmpty() && llmState != "STOPPED") {
+                add("llmChatter" to "AI 机器人对话")
+            }
+        }
+        rows.forEach { (key, name) ->
             val server = status.optJSONObject(key) ?: return@forEach
             ListItem(
                 headlineContent = { Text(name) },
@@ -184,7 +191,7 @@ private fun MemoryPanel(status: JSONObject?, device: SystemStats.DeviceMemory) {
         }
         if (status != null) {
             Caption("服务器进程（内存 + 交换）")
-            SERVERS.forEach { (key, name) ->
+            (SERVERS + ("llmChatter" to "AI 机器人对话")).forEach { (key, name) ->
                 val server = status.optJSONObject(key) ?: return@forEach
                 if (server.isNull("pid")) return@forEach
                 ProcessRow(name, server.optLong("rssKb"), server.optLong("swapKb"))
@@ -382,6 +389,7 @@ private fun detail(key: String, server: JSONObject): String = buildList {
         "database" -> server.optString("version").substringAfter(':').takeIf { it.isNotEmpty() }?.let { add("MariaDB $it") }
         "authserver" -> add("端口 ${AuthServer.PORT}")
         "worldserver" -> add("端口 ${WorldServer.PORT}")
+        "llmChatter" -> server.optString("version").takeIf { it.isNotEmpty() }?.let { add("Python $it") }
     }
     if (!server.isNull("pid")) add(mb(server.optLong("rssKb")))
 }.joinToString(" · ")

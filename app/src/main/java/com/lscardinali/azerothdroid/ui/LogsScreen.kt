@@ -153,6 +153,8 @@ private val LOGS = listOf(
     "世界" to "azerothcore/logs/Server.log",
     "错误" to "azerothcore/logs/Errors.log",
     "机器人" to "azerothcore/logs/Playerbots.log",
+    "AI对话" to "llm_chatter/logs/bridge.log",
+    "AI体检" to "llm_chatter/logs/healthcheck.log",
     "登录" to "azerothcore/logs/Auth.log",
     "数据库" to "mariadb/mariadb.err",
 )

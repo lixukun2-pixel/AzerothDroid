@@ -2,6 +2,7 @@
   "index": "https://packages.termux.dev/apt/termux-main/dists/stable/main/binary-aarch64/Packages.gz",
   "roots": [
     "mariadb",
+    "python",
     "boost",
     "boost-headers",
     "boost-static",
@@ -31,10 +32,20 @@
       "filename": "pool/main/c/ca-certificates/ca-certificates_1:2026.12.03_all.deb",
       "sha256": "88f0589eed0543064cf74b3c327e5dfe17a83dd00081e285c778872fddce7540"
     },
+    "gdbm": {
+      "version": "1.26-1",
+      "filename": "pool/main/g/gdbm/gdbm_1.26-1_aarch64.deb",
+      "sha256": "c378de833aae3cf41f3028491ea11836479d9833ab653edc27d0c0e0e691d5c5"
+    },
     "libandroid-glob": {
       "version": "0.6-3",
       "filename": "pool/main/liba/libandroid-glob/libandroid-glob_0.6-3_aarch64.deb",
       "sha256": "2276ae8adedf0db76c2f4ffc94cc4cceb2f4f5d78e021b54e2e046d1233e7826"
+    },
+    "libandroid-posix-semaphore": {
+      "version": "0.1-4",
+      "filename": "pool/main/liba/libandroid-posix-semaphore/libandroid-posix-semaphore_0.1-4_aarch64.deb",
+      "sha256": "0efa8677a0166315ba4e685863712eba0ca0a1732827492f38226e2723730c7a"
     },
     "libandroid-support": {
       "version": "29-1",
@@ -66,6 +77,16 @@
       "filename": "pool/main/libe/libedit/libedit_20260512-3.1-0_aarch64.deb",
       "sha256": "728da8f45e9c0027f0c5844346dd8cea153a43394bceee36a257972acf0ed440"
     },
+    "libexpat": {
+      "version": "2.11.0",
+      "filename": "pool/main/libe/libexpat/libexpat_2.11.0_aarch64.deb",
+      "sha256": "ac744cb7cd047997da4410ca11d356ca9c952aa474b14a0032414d5677e0fbf1"
+    },
+    "libffi": {
+      "version": "3.8.3",
+      "filename": "pool/main/libf/libffi/libffi_3.8.3_aarch64.deb",
+      "sha256": "b02d4d1ce52c70c621f2c550d4b79b465b5ab4b89a0f29719657ccef946de73b"
+    },
     "libiconv": {
       "version": "1.19.1",
       "filename": "pool/main/libi/libiconv/libiconv_1.19.1_aarch64.deb",
@@ -80,6 +101,11 @@
       "version": "5.8.5",
       "filename": "pool/main/libl/liblzma/liblzma_5.8.5_aarch64.deb",
       "sha256": "941f2d822b81dd649ff921d14c024f7823ae55d9ddb085292634a9eb430b0de7"
+    },
+    "libsqlite": {
+      "version": "3.55.0",
+      "filename": "pool/main/libs/libsqlite/libsqlite_3.55.0_aarch64.deb",
+      "sha256": "0c8374c392f60b43eb61437dae1b30d1a45807960a6b80f356a398b6b722ea3a"
     },
     "libxml2": {
       "version": "2.15.4-1",
@@ -96,6 +122,11 @@
       "filename": "pool/main/n/ncurses/ncurses_6.6.20260307+really6.5.20250830_aarch64.deb",
       "sha256": "f44bbfdc3d42ec0217bffa978309390e59cea5a48a9a83226d4a496c42ad0b99"
     },
+    "ncurses-ui-libs": {
+      "version": "6.6.20260307+really6.5.20250830",
+      "filename": "pool/main/n/ncurses-ui-libs/ncurses-ui-libs_6.6.20260307+really6.5.20250830_aarch64.deb",
+      "sha256": "7393f369009be189b3d4ec1f9b16ebd57621d6a1b22949ae07685573950d1f37"
+    },
     "openssl": {
       "version": "1:4.1.1",
       "filename": "pool/main/o/openssl/openssl_1:4.1.1_aarch64.deb",
@@ -110,6 +141,16 @@
       "version": "10.50",
       "filename": "pool/main/p/pcre2/pcre2_10.50_aarch64.deb",
       "sha256": "969ac071b689f7b18aff3443270be8ad87d10c55378de7d0acae86399fb292ee"
+    },
+    "python": {
+      "version": "3.14.11",
+      "filename": "pool/main/p/python/python_3.14.11_aarch64.deb",
+      "sha256": "d04ae745668ec828ac98aa2761111dc98e3cb7d879a4d1cb13ef0d80022dc1a4"
+    },
+    "readline": {
+      "version": "8.3.6",
+      "filename": "pool/main/r/readline/readline_8.3.6_aarch64.deb",
+      "sha256": "616cc73009bc0223f61caed8dd09455714455aa5ea5e180126e2f69c4c775136"
     },
     "zlib": {
       "version": "1.4",

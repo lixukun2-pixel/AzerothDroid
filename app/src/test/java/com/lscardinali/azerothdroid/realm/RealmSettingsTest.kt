@@ -35,6 +35,22 @@ class RealmSettingsTest {
             enabled = true, progressionLimit = 13, startingProgression = 8, vanillaPower = 0.6f,
             botOnlyAdjustments = true, hideQuestMarkers = false,
         ),
+        llmChatter = LlmChatterConfig(
+            enabled = true,
+            provider = "openai_compatible",
+            baseUrl = "https://open.bigmodel.cn/api/paas/v4",
+            apiKey = "test-secret-key",
+            model = "glm-4-flash",
+            language = "CN",
+            groupChatter = true,
+            raidChatter = false,
+            proximityChatter = true,
+            generalChannel = true,
+            guildChatter = true,
+            bgChatter = true,
+            memoryAndBackstory = false,
+            lettersAndRumors = true,
+        ),
     )
 
     @Test
@@ -49,6 +65,16 @@ class RealmSettingsTest {
         AuthServer.applyOverrides(dist("playerbots.conf.dist"), bots)
         AuthServer.applyOverrides(dist("AutoBalance.conf.dist"), changed.autoBalance.overrides())
         AuthServer.applyOverrides(dist("individualProgression.conf.dist"), changed.progression.overrides())
+        val llmDist = dist("mod_llm_chatter.conf.dist")
+        LlmChatterConfig.PROVIDERS.forEach { provider ->
+            val rendered = AuthServer.applyOverrides(
+                llmDist,
+                changed.llmChatter.copy(provider = provider).overrides(),
+                quoteValues = false,
+            )
+            // mod-llm-chatter's Python parse_config() reads unquoted values directly.
+            assertTrue(rendered.contains("LLMChatter.Provider = $provider"))
+        }
     }
 
     @Test
@@ -63,6 +89,17 @@ class RealmSettingsTest {
             IndividualProgressionConfig.MAX_MONSTER_SIGHT,
         ).forEach { assertEquals(it, "0", progression[it]) }
         assertEquals("1", changed.progression.copy(hideQuestMarkers = true).overrides()[IndividualProgressionConfig.DISABLE_QUEST_MARKERS])
+        val llm = LlmChatterConfig.DEFAULT.overrides()
+        assertEquals("0", llm[LlmChatterConfig.ENABLE])
+        assertEquals("CN", llm[LlmChatterConfig.LANGUAGE])
+        assertEquals("1", llm[LlmChatterConfig.GROUP_ENABLE])
+        assertEquals("1", llm[LlmChatterConfig.RAID_ENABLE])
+        assertEquals("0", llm[LlmChatterConfig.PROXIMITY_ENABLE])
+        assertEquals("0", llm[LlmChatterConfig.GENERAL_ENABLE])
+        assertEquals("0", llm[LlmChatterConfig.GUILD_ENABLE])
+        assertEquals("0", llm[LlmChatterConfig.BG_ENABLE])
+        assertEquals("1", llm[LlmChatterConfig.MEMORY_ENABLE])
+        assertEquals("0", llm[LlmChatterConfig.LETTERS_ENABLE])
     }
 
     @Test
@@ -181,5 +218,10 @@ class RealmSettingsTest {
         assertTrue(errors(RealmSettings(WorldConfig(visibilityContinents = 30))).contains("Visibility.Distance.Continents"))
         assertTrue(errors(RealmSettings(autoBalance = AutoBalanceConfig(minPlayers = 0))).contains("AutoBalance.MinPlayers"))
         assertTrue(errors(RealmSettings(progression = IndividualProgressionConfig(progressionLimit = 5, startingProgression = 8))).contains("must not exceed"))
+        assertTrue(errors(RealmSettings(llmChatter = LlmChatterConfig(enabled = true, apiKey = ""))).contains("API Key"))
+        assertTrue(errors(RealmSettings(llmChatter = LlmChatterConfig(enabled = true, apiKey = "k", model = ""))).contains("LLMChatter.Model"))
+        assertTrue(errors(RealmSettings(llmChatter = LlmChatterConfig(enabled = true, apiKey = "k", baseUrl = "ftp://bad"))).contains("http://"))
+        assertEquals(emptyList<String>(), RealmSettings(llmChatter = LlmChatterConfig(enabled = true, provider = "ollama", baseUrl = "http://192.168.1.10:11434", apiKey = "", model = "qwen3:4b")).errors())
+        assertEquals(emptyList<String>(), RealmSettings(llmChatter = LlmChatterConfig(enabled = true, provider = "openai_compatible", baseUrl = "http://192.168.1.10:8080/v1", apiKey = "", model = "local-model")).errors())
     }
 }
