@@ -26,7 +26,7 @@
     "mod-ale": {
       "repo": "https://github.com/azerothcore/mod-ale.git",
       "branch": "master",
-      "commit": "17cbb996761131967c981db78fe3b4db1608d609"
+      "commit": "a186f5997d953b6ccaf7861d6ab4472db4ef8d52"
     }
   }
 }
