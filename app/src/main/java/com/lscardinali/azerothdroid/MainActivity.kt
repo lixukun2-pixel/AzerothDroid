@@ -1,7 +1,6 @@
 package com.lscardinali.azerothdroid
 
 import android.Manifest
-import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.view.KeyEvent
@@ -91,9 +90,7 @@ class MainActivity : ComponentActivity() {
                     tabSteps = tabSteps,
                     onStart = { RealmService.start(this) },
                     onStop = { RealmService.stop(this) },
-                    onDownloadSetup = { url -> SetupService.start(this, url) },
-                    onImportSetup = { uri -> SetupService.startLocalImport(this, uri) },
-                    onCancelSetup = { SetupService.cancel() },
+                    onSetup = { SetupService.start(this) },
                 )
             }
         }
@@ -145,14 +142,7 @@ private enum class Tab(val label: String, val icon: ImageVector, val subtitle: S
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun App(
-    tabSteps: Flow<Int>,
-    onStart: () -> Unit,
-    onStop: () -> Unit,
-    onDownloadSetup: (String) -> Unit,
-    onImportSetup: (Uri) -> Unit,
-    onCancelSetup: () -> Unit,
-) {
+private fun App(tabSteps: Flow<Int>, onStart: () -> Unit, onStop: () -> Unit, onSetup: () -> Unit) {
     val context = LocalContext.current
     val dataPack = remember(context) { DataPack(context) }
     var tab by rememberSaveable { mutableStateOf(Tab.Realm) }
@@ -233,23 +223,7 @@ private fun App(
         val modifier = Modifier.padding(padding).consumeWindowInsets(padding).imePadding()
         when (tab) {
             Tab.Realm -> RealmScreen(
-                modifier = modifier,
-                primaryFocus = primaryFocus,
-                status = status,
-                device = device,
-                clientDataReady = clientDataReady,
-                clientDataVersion = dataPack.clientDataVersion,
-                defaultClientDataUrl = dataPack.clientDataUrl,
-                initialCustomUrl = dataPack.customClientDataUrl(),
-                onStart = onStart,
-                onStop = onStop,
-                onDownloadSetup = { url ->
-                    dataPack.setCustomClientDataUrl(url)
-                    onDownloadSetup(url)
-                },
-                onResetCustomUrl = { dataPack.setCustomClientDataUrl(null) },
-                onImportSetup = onImportSetup,
-                onCancelSetup = onCancelSetup,
+                modifier, primaryFocus, status, device, clientDataReady, dataPack.clientDataVersion, onStart, onStop, onSetup,
             )
             Tab.Accounts -> AccountsScreen(
                 modifier,

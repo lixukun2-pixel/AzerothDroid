@@ -298,6 +298,11 @@ def stage_llm_chatter(lock: dict) -> None:
     print(f"Staged llm_chatter bridge.zip ({archive.stat().st_size / 1e6:.1f} MB, {count} files)")
 
 
+CLIENT_DATA_MIRRORS = {
+    "v20.0": "https://www.modelscope.cn/datasets/durruo/azerothdroid-client-data/resolve/master/client-data-v20.0.zip",
+}
+
+
 def client_data_release() -> dict:
     """The client-data version AzerothCore's installer pins, so data matches the core."""
     script = (SOURCE / "apps/installer/includes/functions.sh").read_text()
@@ -305,7 +310,9 @@ def client_data_release() -> dict:
     url = re.search(r"(https://github\.com/wowgaming/client-data/releases/download/)\$VERSION(/\S+)", script)
     if not version or not url:
         sys.exit("client-data release not found in apps/installer/includes/functions.sh")
-    return {"version": version.group(1), "url": url.group(1) + version.group(1) + url.group(2)}
+    ver = version.group(1)
+    official_url = url.group(1) + ver + url.group(2)
+    return {"version": ver, "url": CLIENT_DATA_MIRRORS.get(ver, official_url)}
 
 
 def stage_sql(lock: dict) -> None:

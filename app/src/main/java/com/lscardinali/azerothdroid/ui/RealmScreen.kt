@@ -1,8 +1,5 @@
 package com.lscardinali.azerothdroid.ui
 
-import android.net.Uri
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -11,7 +8,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
@@ -19,23 +15,17 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.lscardinali.azerothdroid.realm.AuthServer
 import com.lscardinali.azerothdroid.realm.SystemStats
@@ -56,14 +46,9 @@ fun RealmScreen(
     device: SystemStats.DeviceMemory,
     clientDataReady: Boolean,
     clientDataVersion: String,
-    defaultClientDataUrl: String,
-    initialCustomUrl: String?,
     onStart: () -> Unit,
     onStop: () -> Unit,
-    onDownloadSetup: (String) -> Unit,
-    onResetCustomUrl: () -> Unit,
-    onImportSetup: (Uri) -> Unit,
-    onCancelSetup: () -> Unit,
+    onSetup: () -> Unit,
 ) {
     val setup by ClientDataInstaller.progress.collectAsState()
     // Setup's button goes away once the data is in; hand focus on to Start.
@@ -75,19 +60,7 @@ fun RealmScreen(
             .padding(horizontal = 16.dp, vertical = 8.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        if (!clientDataReady) {
-            SetupPanel(
-                version = clientDataVersion,
-                defaultUrl = defaultClientDataUrl,
-                initialCustomUrl = initialCustomUrl,
-                progress = setup,
-                focus = primaryFocus,
-                onDownload = onDownloadSetup,
-                onResetUrl = onResetCustomUrl,
-                onImportLocal = onImportSetup,
-                onCancel = onCancelSetup,
-            )
-        }
+        if (!clientDataReady) SetupPanel(clientDataVersion, setup, primaryFocus, onSetup)
         RealmPanel(status, clientDataReady, if (clientDataReady) primaryFocus else null, onStart, onStop)
         if (status != null) ServersPanel(status)
         MemoryPanel(status, device)
@@ -262,120 +235,30 @@ private fun RealmlistLine(line: String, where: String) {
 }
 
 @Composable
-private fun SetupPanel(
-    version: String,
-    defaultUrl: String,
-    initialCustomUrl: String?,
-    progress: ClientDataInstaller.Progress,
-    focus: FocusRequester,
-    onDownload: (String) -> Unit,
-    onResetUrl: () -> Unit,
-    onImportLocal: (Uri) -> Unit,
-    onCancel: () -> Unit,
-) {
-    var urlInput by rememberSaveable(defaultUrl) { mutableStateOf(initialCustomUrl ?: defaultUrl) }
-    val trimmedUrl = urlInput.trim()
-    val effectiveUrl = trimmedUrl.ifEmpty { defaultUrl }
-    val urlError = ClientDataInstaller.validateDownloadUrl(trimmedUrl)
-    val isCustomUrl = trimmedUrl.isNotEmpty() && trimmedUrl != defaultUrl
-    val pickLocalZip = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        if (uri != null) onImportLocal(uri)
-    }
-
+private fun SetupPanel(version: String, progress: ClientDataInstaller.Progress, focus: FocusRequester, onSetup: () -> Unit) {
     val buttonModifier = Modifier
         .fillMaxWidth()
         .focusRequester(focus)
         .focusRing(ButtonDefaults.shape)
-    val secondaryButtonModifier = Modifier
-        .fillMaxWidth()
-        .focusRing(ButtonDefaults.shape)
-
     Panel("首次初始化") {
         Text(
-            "世界服务器需要 WotLK 3.3.5a 服务端地图包（client-data，含 dbc/maps/vmaps/mmaps），版本 $version，" +
-                "解压后约 3.5 GB。可在线下载（约 1.14 GB，支持断点续传），也可直接从手机本地导入 client-data 压缩包（.zip）。",
+            "世界服务器需要 WotLK 3.3.5a 服务端地图包（client-data，含 dbc/maps/vmaps/mmaps），版本 $version：" +
+                "下载约 1.14GB，解压后约 3.5GB。下载包会在解压后删除，支持断点续传。建议使用 Wi-Fi。",
             style = MaterialTheme.typography.bodyMedium,
         )
         when (progress) {
             is ClientDataInstaller.Progress.Downloading -> {
-                if (progress.total > 0) {
-                    Meter(
-                        "下载中",
-                        progress.bytes / 1024,
-                        progress.total / 1024,
-                        "${mb(progress.bytes / 1024)} / ${mb(progress.total / 1024)}",
-                    )
-                } else {
-                    Text(
-                        "下载中：已下载 ${mb(progress.bytes / 1024)}",
-                        style = MaterialTheme.typography.bodyMedium,
-                    )
-                    LinearProgressIndicator(Modifier.fillMaxWidth())
-                }
-                OutlinedButton(onClick = onCancel, modifier = secondaryButtonModifier) { Text("取消") }
+                Meter("下载中", progress.bytes / 1024, progress.total / 1024, "${mb(progress.bytes / 1024)} / ${mb(progress.total / 1024)}")
             }
             is ClientDataInstaller.Progress.Extracting -> {
-                when {
-                    progress.total > 0 -> Meter(
-                        "解压中",
-                        progress.files.toLong(),
-                        progress.total.toLong(),
-                        "${progress.files} / ${progress.total} 个文件",
-                    )
-                    progress.totalBytes > 0 -> Meter(
-                        "正在导入并解压",
-                        progress.bytes / 1024,
-                        progress.totalBytes / 1024,
-                        "${mb(progress.bytes / 1024)} / ${mb(progress.totalBytes / 1024)} · ${progress.files} 个文件",
-                    )
-                    else -> {
-                        Text(
-                            "正在导入并解压（已解压 ${progress.files} 个文件）",
-                            style = MaterialTheme.typography.bodyMedium,
-                        )
-                        LinearProgressIndicator(Modifier.fillMaxWidth())
-                    }
-                }
-                OutlinedButton(onClick = onCancel, modifier = secondaryButtonModifier) { Text("取消") }
+                Meter("解压中", progress.files.toLong(), progress.total.toLong(), "${progress.files} / ${progress.total} 个文件")
             }
-            is ClientDataInstaller.Progress.Failed, ClientDataInstaller.Progress.Idle -> {
-                if (progress is ClientDataInstaller.Progress.Failed) {
-                    Text(progress.message, color = MaterialTheme.colorScheme.error)
-                }
-                ControllerTextField(
-                    value = urlInput,
-                    onValueChange = { urlInput = it },
-                    label = "下载地址（可改国内直链，留空用官方源）",
-                    isError = urlError != null,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
-                    supportingText = {
-                        Text(
-                            urlError ?: "支持免登录的 http/https 直链（如国内网盘/对象存储/魔搭或 GitHub 加速链接）",
-                            color = if (urlError != null) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    },
-                )
-                if (isCustomUrl || trimmedUrl.isEmpty()) {
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                        TextButton(
-                            onClick = {
-                                urlInput = defaultUrl
-                                onResetUrl()
-                            },
-                            modifier = Modifier.focusRing(ButtonDefaults.textShape),
-                        ) { Text("恢复官方默认地址") }
-                    }
-                }
-                Button(
-                    onClick = { onDownload(effectiveUrl) },
-                    enabled = urlError == null,
-                    modifier = buttonModifier,
-                ) { Text(if (progress is ClientDataInstaller.Progress.Failed) "重试下载" else "下载并安装") }
-                OutlinedButton(
-                    onClick = { pickLocalZip.launch(arrayOf("*/*")) },
-                    modifier = secondaryButtonModifier,
-                ) { Text("从手机本地导入 client-data (.zip)") }
+            is ClientDataInstaller.Progress.Failed -> {
+                Text(progress.message, color = MaterialTheme.colorScheme.error)
+                Button(onClick = onSetup, modifier = buttonModifier) { Text("重试") }
             }
+            ClientDataInstaller.Progress.Idle ->
+                Button(onClick = onSetup, modifier = buttonModifier) { Text("下载并安装") }
             ClientDataInstaller.Progress.Done -> Text("已安装")
         }
     }
